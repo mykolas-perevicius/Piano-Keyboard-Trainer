@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+@theme {
+  --color-piano-white: #f8f8f8;
+  --color-piano-black: #1a1a1a;
+  --color-piano-active: #3b82f6;
+  --color-piano-target: #22c55e;
+  --color-piano-wrong: #ef4444;
+}
