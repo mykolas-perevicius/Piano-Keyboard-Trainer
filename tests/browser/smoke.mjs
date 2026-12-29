@@ -358,7 +358,7 @@ async function steps(page, step, device, options) {
     await touch('touchStart', [pedalPoint])
     await touch('touchStart', [pedalPoint, await pointOn(60)])
     await lit(60)
-    await touch('touchEnd', [pedalPoint])
+    await touch('touchMove', [pedalPoint]) // The other finger is gone
     await page.waitForTimeout(100)
     await lit(60)
     const pressed = page.getByRole('button', { name: 'Hold to sustain', pressed: true })
