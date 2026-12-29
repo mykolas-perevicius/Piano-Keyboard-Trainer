@@ -2,8 +2,10 @@ import { useEffect, useRef, type PointerEvent } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { PianoKey } from './PianoKey'
 import { SustainButton } from './SustainButton'
+import { FallingNotes } from './FallingNotes'
 import { Button } from '@/components/ui/button'
 import { useAppStore, useActiveNotes, useTargetNote, useWrongNote } from '@/store/appStore'
+import { useSongStore } from '@/store/songStore'
 import { useElementWidth } from '@/hooks/useElementWidth'
 import { usePianoView } from '@/hooks/usePianoView'
 import { countWhiteKeys, midiToNoteName } from '@/audio/midi'
@@ -26,10 +28,12 @@ export function Piano() {
   const settings = useAppStore((s) => s.settings)
   const [ref, width] = useElementWidth<HTMLDivElement>()
   const { view, moveDown, moveUp } = usePianoView(width)
+  const keysWidth = view.keyWidth * countWhiteKeys(view.low, view.high)
+  const songId = useSongStore((s) => s.songId)
   const pianoRef = useRef<HTMLDivElement>(null)
 
   // On a small screen the start button is below the piano
-  const isPractising = useAppStore((s) => s.mode === 'lesson-active')
+  const isPractising = useAppStore((s) => s.mode === 'lesson-active' || s.mode === 'song-active')
   useEffect(() => {
     if (isPractising) pianoRef.current?.scrollIntoView({ block: 'nearest' })
   }, [isPractising])
@@ -92,11 +96,12 @@ export function Piano() {
       </div>
 
       <div ref={ref}>
+        {width > 0 && songId && <FallingNotes songId={songId} view={view} width={keysWidth} />}
         {width > 0 && (
           <div
             // touch-none: a finger on the keys neither scrolls nor zooms the page
             className="relative mx-auto h-40 phone:h-52 short:h-36 touch-none"
-            style={{ width: view.keyWidth * countWhiteKeys(view.low, view.high) }}
+            style={{ width: keysWidth }}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerEnd}

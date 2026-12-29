@@ -69,8 +69,12 @@ async function steps(page, step, device) {
   const touch = (type, points = []) =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((point, id) => ({ ...point, id })) })
 
-  // Holds one note at a time: a computer key, with C3 as the base, or a finger
-  const codes = { 60: 'KeyD', 62: 'KeyG', 64: 'KeyJ' }
+  // Holds one note at a time: a computer key or a finger. With the base on C3 the
+  // rows of the keyboard play upwards from it, key by key.
+  const rows = ['KeyZ KeyX KeyC KeyV KeyB KeyN KeyM Comma Period Slash',
+    'KeyA KeyS KeyD KeyF KeyG KeyH KeyJ KeyK KeyL Semicolon',
+    'KeyQ KeyW KeyE KeyR KeyT KeyY KeyU KeyI KeyO KeyP']
+  const codes = Object.fromEntries(rows.join(' ').split(' ').map((code, i) => [48 + i, code]))
   const hold = async (midi) =>
     isDesktop ? page.keyboard.down(codes[midi]) : touch('touchStart', [await pointOn(midi)])
   const letGo = async (midi) => (isDesktop ? page.keyboard.up(codes[midi]) : touch('touchEnd'))
@@ -112,6 +116,46 @@ async function steps(page, step, device) {
     await key(before.endsWith('C6') ? 96 : 84).waitFor()
     await page.getByRole('button', { name: 'Lower octave' }).click()
     await range(before)
+  })
+
+  await step('a song waits for the right key', async () => {
+    await page.getByRole('tab', { name: 'Play along' }).click()
+    await page.locator('#tempo').click()
+    await page.getByRole('option', { name: '150%' }).click()
+    await page.getByRole('button', { name: 'Play along' }).click()
+    await target(64)
+    const lane = page.getByTestId('falling-notes').locator('div').first()
+    const position = () => lane.evaluate((element) => element.style.transform)
+    const start = await position()
+    await page.waitForTimeout(2500) // The lead-in takes 1.1 s
+    const waiting = await position()
+    assert.notEqual(waiting, start, 'the notes fall')
+    await page.waitForTimeout(300)
+    assert.equal(await position(), waiting, 'the song waits')
+    // It waits with the first note on top of its key
+    const [noteBox, keyBox] = [await lane.locator('div').first().boundingBox(), await key(64).boundingBox()]
+    assert.ok(Math.abs(noteBox.x - keyBox.x) < 1 && Math.abs(noteBox.y + noteBox.height - keyBox.y) < 6)
+    await hold(62) // Wrong
+    await letGo(62)
+    await target(64)
+    await page.getByRole('button', { name: 'Stop', exact: true }).click()
+  })
+
+  await step('a song can be played to the end for a score', async () => {
+    await page.locator('#song').click()
+    await page.getByRole('option', { name: 'Frère Jacques' }).click()
+    await page.getByRole('button', { name: 'Play along' }).click()
+    const count = 32
+    for (let played = 0; played < count; played++) {
+      await page.getByTestId('song-progress').getByText(`${played} / ${count}`, { exact: true }).waitFor()
+      const midi = await page.locator('[data-target="true"]').getAttribute('data-midi')
+      await hold(midi)
+      await letGo(midi)
+    }
+    await page.getByText('Frère Jacques: done!').waitFor()
+    await page.getByRole('img', { name: /of 3 stars/ }).first().waitFor()
+    await page.getByRole('button', { name: 'Done' }).click()
+    await page.getByText(/Your best: \d+%/).waitFor()
   })
 
   if (isDesktop) {

@@ -1,10 +1,12 @@
 import { audioEngine } from '@/audio/AudioEngine'
 import { useAppStore } from '@/store/appStore'
 import { useLessonStore } from '@/store/lessonStore'
+import { useSongStore } from '@/store/songStore'
+import { getSong } from '@/songs/songs'
 
 /**
  * Start a note, from the keyboard or the on-screen piano: show it, sound it and
- * score it when a lesson is running.
+ * score it when a lesson or song is running.
  *
  * Reads the stores when called instead of through hooks. A handler that changed
  * with every lesson step would restart the InputManager, which releases all held
@@ -16,6 +18,15 @@ export function playNoteOn(midi: number): void {
 
   noteOn(midi)
   audioEngine.noteOn(midi)
+
+  if (mode === 'song-active') {
+    const { songId, play } = useSongStore.getState()
+    const { result, done, run } = play(midi)
+    if (result === 'wrong') flashWrongNote(midi)
+    if (done) setMode('song-complete')
+    setTargetNote(songId ? (getSong(songId).notes[run.index]?.midi ?? null) : null)
+    return
+  }
 
   if (mode !== 'lesson-active') return
 

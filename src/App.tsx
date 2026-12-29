@@ -3,7 +3,7 @@ import { useKeyboardInput } from '@/hooks/useKeyboardInput'
 import { Piano } from '@/components/Piano'
 import { EnableAudioButton } from '@/components/EnableAudioButton'
 import { ControlsBar } from '@/components/ControlsBar'
-import { LessonPanel } from '@/components/LessonPanel'
+import { PracticePanel } from '@/components/PracticePanel'
 import { KeyboardOverlay } from '@/components/KeyboardOverlay'
 import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
@@ -72,8 +72,8 @@ function App() {
             )}
           </div>
 
-          {/* Lesson Panel */}
-          <LessonPanel />
+          {/* Scales and Songs */}
+          <PracticePanel />
         </div>
 
         {/* Footer */}

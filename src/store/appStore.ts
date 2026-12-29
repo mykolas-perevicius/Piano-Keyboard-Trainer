@@ -1,7 +1,14 @@
 import { create } from 'zustand'
 import { loadSettings, saveSettings, type StoredSettings } from '@/lib/storage'
 
-export type AppMode = 'init' | 'free-play' | 'lesson-idle' | 'lesson-active' | 'lesson-complete'
+export type AppMode =
+  | 'init'
+  | 'free-play'
+  | 'lesson-idle'
+  | 'lesson-active'
+  | 'lesson-complete'
+  | 'song-active'
+  | 'song-complete'
 
 export type Settings = StoredSettings
 
