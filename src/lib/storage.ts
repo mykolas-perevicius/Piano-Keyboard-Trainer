@@ -22,11 +22,33 @@ const defaultSettings: StoredSettings = {
   numberRowMode: 'pentatonic', // Fun default - always sounds good!
 }
 
+const isValid: { [K in keyof StoredSettings]: (value: unknown) => boolean } = {
+  anchorMidi: (v) => Number.isInteger(v),
+  volume: (v) => typeof v === 'number' && v >= 0 && v <= 1,
+  waveform: (v) => v === 'sine' || v === 'triangle',
+  showNoteLabels: (v) => typeof v === 'boolean',
+  showKeyLabels: (v) => typeof v === 'boolean',
+  advanceOnWrong: (v) => typeof v === 'boolean',
+  numberRowMode: (v) => v === 'octave' || v === 'major' || v === 'pentatonic',
+}
+
+/**
+ * Keep the stored fields that are usable, defaults for the rest. An unknown
+ * number row mode, for one, would give notes without a pitch.
+ */
+function withValidFields(stored: Partial<StoredSettings> | null): StoredSettings {
+  const settings: StoredSettings = { ...defaultSettings }
+  for (const key of Object.keys(isValid) as (keyof StoredSettings)[]) {
+    if (isValid[key](stored?.[key])) Object.assign(settings, { [key]: stored?.[key] })
+  }
+  return settings
+}
+
 export function loadSettings(): StoredSettings {
   try {
     const stored = localStorage.getItem(STORAGE_KEY)
     if (stored) {
-      return { ...defaultSettings, ...JSON.parse(stored) }
+      return withValidFields(JSON.parse(stored))
     }
   } catch (e) {
     console.warn('Failed to load settings:', e)
