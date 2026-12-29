@@ -28,8 +28,11 @@ A browser-based piano training application that uses your computer keyboard as a
 ### Scale Practice System
 - **8 built-in scales**: Major, Natural Minor, Harmonic Minor, Melodic Minor, Pentatonic Major, Pentatonic Minor, Blues, Chromatic
 - **25 root note options** (C3 to C5)
+- **4 directions**: up, down, up and down, random
+- Optionally move on after a wrong note instead of repeating it
 - Progress tracking with accuracy percentage
-- Streak counter with personal best
+- Streak counter
+- Personal best streak and accuracy saved for each scale and root note
 - Performance rating feedback
 
 ### Audio Engine
@@ -135,9 +138,11 @@ src/
 │   └── playNote.ts
 ├── lessons/         # Lesson system
 │   ├── scales.ts
-│   └── LessonEngine.ts
+│   ├── LessonEngine.ts
+│   └── lessonActions.ts
 ├── lib/             # Utilities
 │   ├── storage.ts
+│   ├── personalBests.ts
 │   └── utils.ts
 ├── store/           # Zustand stores
 │   ├── appStore.ts

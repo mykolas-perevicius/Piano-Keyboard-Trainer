@@ -1,8 +1,9 @@
-import { useLessonStats } from '@/store/lessonStore'
+import { useLessonStats, usePersonalBest } from '@/store/lessonStore'
 import { calculateAccuracy, getPerformanceRating } from '@/lessons/LessonEngine'
 
 export function StatsPanel() {
   const stats = useLessonStats()
+  const personalBest = usePersonalBest()
   const accuracy = calculateAccuracy(stats.correct, stats.wrong)
   const rating = getPerformanceRating(accuracy)
 
@@ -38,6 +39,16 @@ export function StatsPanel() {
       {stats.correct + stats.wrong > 0 && (
         <div className="col-span-2 p-2 bg-blue-50 rounded-lg">
           <p className="text-sm font-medium text-blue-700">{rating}</p>
+        </div>
+      )}
+
+      {/* Personal best for this scale and root, from completed lessons */}
+      {personalBest && (
+        <div className="col-span-2 p-2 bg-gray-50 rounded-lg">
+          <p className="text-sm font-medium text-gray-900">
+            {personalBest.accuracy}% accuracy, streak of {personalBest.bestStreak}
+          </p>
+          <p className="text-xs text-gray-500">Personal best for this scale</p>
         </div>
       )}
     </div>

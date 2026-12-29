@@ -67,3 +67,24 @@ test('stop goes back to free play, and then there is nothing to restart', { skip
   assert.equal(app.getState().targetNote, null)
   assert.deepEqual(lesson.getState().sequence, [])
 })
+
+test('only a completed lesson counts for the personal best', { skip }, () => {
+  const { startLesson, restartLesson, lesson } = setup()
+  startLesson({ scaleId: 'pentatonic_major', rootMidi: 50, mode: 'ascending' })
+  const { sequence } = lesson.getState()
+  const best = () => lesson.getState().personalBests['pentatonic_major-50']
+
+  lesson.getState().submitNote(sequence[0])
+  restartLesson()
+  assert.equal(best(), undefined)
+
+  for (const midi of sequence) lesson.getState().submitNote(midi)
+  assert.deepEqual(best(), { bestStreak: sequence.length, accuracy: 100 })
+
+  restartLesson()
+  for (const midi of sequence) {
+    lesson.getState().submitNote(midi + 1)
+    lesson.getState().submitNote(midi)
+  }
+  assert.deepEqual(best(), { bestStreak: sequence.length, accuracy: 100 })
+})
