@@ -31,3 +31,10 @@ test('unusable stored scores are left out', (t: TestContext) => {
   items.set(KEY, 'oops')
   assert.deepEqual(loadSongBests(), {})
 })
+
+test('a better score from while storage was blocked is not lost to an older one', () => {
+  items.set(KEY, '{"twinkle":50,"ode-to-joy":90}')
+  const bests = recordSongBest({ twinkle: 80, 'ode-to-joy': 40 }, 'fur-elise', 70)
+  assert.deepEqual(bests, { twinkle: 80, 'ode-to-joy': 90, 'fur-elise': 70 })
+  assert.deepEqual(loadSongBests(), bests)
+})

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { addTake, loadTakes, saveTakes, type SavedTake } from '@/lib/savedTakes'
+import { addTake, currentTakes, loadTakes, saveTakes, type SavedTake } from '@/lib/savedTakes'
 import type { TakeNote } from '@/recording/take'
 
 export interface Replay {
@@ -34,8 +34,9 @@ export const useTakeStore = create<TakeState>((set, get) => {
 
   return {
     takes: loadTakes(),
-    add: (notes) => update(addTake(get().takes, notes)),
-    remove: (number) => update(get().takes.filter((take) => take.number !== number)),
+    add: (notes) => update(addTake(currentTakes(get().takes), notes)),
+    remove: (number) =>
+      update(currentTakes(get().takes).filter((take) => take.number !== number)),
 
     isRecording: false,
     setRecording: (isRecording) => set({ isRecording }),

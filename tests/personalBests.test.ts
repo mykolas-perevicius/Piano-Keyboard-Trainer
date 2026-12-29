@@ -86,3 +86,11 @@ test('with storage blocked the best still holds for the session', (t: TestContex
   const bests = recordPersonalBest({}, major, stats(8, 0, 8))
   assert.deepEqual(recordPersonalBest(bests, major, stats(8, 8, 2)), bests)
 })
+
+test('a better run from while storage was blocked is not lost to an older one', () => {
+  recordPersonalBest({}, major, stats(8, 8, 9))
+  const known = { [major]: { bestStreak: 8, accuracy: 100 } }
+  const bests = recordPersonalBest(known, personalBestKey('blues', 60), stats(7, 7, 3))
+  assert.deepEqual(bests[major], { bestStreak: 9, accuracy: 100 })
+  assert.deepEqual(loadPersonalBests(), bests)
+})

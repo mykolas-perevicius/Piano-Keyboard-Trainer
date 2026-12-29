@@ -20,9 +20,12 @@ export function loadSongBests(): SongBests {
 }
 
 export function recordSongBest(known: SongBests, id: SongId, score: number): SongBests {
-  // The stored ones may be newer, from another tab
-  const bests = { ...known, ...loadSongBests() }
-  const updated = { ...bests, [id]: Math.max(score, bests[id] ?? 0, known[id] ?? 0) }
+  // The stored ones may be better, from another tab, and so may the known ones,
+  // from when storage was blocked
+  const updated: SongBests = { ...known }
+  const keep = (song: SongId, best: number) => (updated[song] = Math.max(best, updated[song] ?? 0))
+  for (const [song, best] of Object.entries(loadSongBests())) keep(song as SongId, best)
+  keep(id, score)
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated))
   } catch (e) {

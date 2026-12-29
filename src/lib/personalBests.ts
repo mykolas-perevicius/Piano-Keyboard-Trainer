@@ -36,29 +36,29 @@ export function loadPersonalBests(): PersonalBests {
   return {}
 }
 
+/** Streak and accuracy each keep their highest value */
+function highest(a: PersonalBest | undefined, b: PersonalBest): PersonalBest {
+  return a
+    ? { bestStreak: Math.max(a.bestStreak, b.bestStreak), accuracy: Math.max(a.accuracy, b.accuracy) }
+    : b
+}
+
 /**
- * Add a completed lesson to the bests and save them. Streak and accuracy each
- * keep their highest value, so a worse run changes nothing.
+ * Add a completed lesson to the bests and save them. A worse run changes nothing.
  */
 export function recordPersonalBest(
   known: PersonalBests,
   key: string,
   stats: LessonStats
 ): PersonalBests {
-  // The stored ones may be newer, from another tab; the known ones are all there
-  // is when storage is blocked
-  const bests = { ...known, ...loadPersonalBests() }
-  const previous = [known[key], bests[key]].filter((best) => best !== undefined)
-  const updated: PersonalBests = {
-    ...bests,
-    [key]: {
-      bestStreak: Math.max(stats.bestStreak, ...previous.map((best) => best.bestStreak)),
-      accuracy: Math.max(
-        calculateAccuracy(stats.correct, stats.wrong),
-        ...previous.map((best) => best.accuracy)
-      ),
-    },
-  }
+  // The stored ones may be better, from another tab, and so may the known ones,
+  // from when storage was blocked
+  const updated: PersonalBests = { ...known }
+  for (const [id, best] of Object.entries(loadPersonalBests())) updated[id] = highest(known[id], best)
+  updated[key] = highest(updated[key], {
+    bestStreak: stats.bestStreak,
+    accuracy: calculateAccuracy(stats.correct, stats.wrong),
+  })
 
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated))
