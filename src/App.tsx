@@ -36,7 +36,7 @@ function App() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-50 to-gray-100">
-      <div className="container mx-auto px-4 py-6 space-y-6">
+      <div className="container mx-auto px-4 py-6 phone:px-2 phone:py-3 space-y-6 phone:space-y-3">
         {/* Header */}
         <header className="flex items-center justify-between">
           <h1 className="text-2xl font-bold text-gray-900">Piano Trainer</h1>
@@ -44,7 +44,7 @@ function App() {
             variant="ghost"
             size="sm"
             onClick={() => setShowKeyboardHelp(!showKeyboardHelp)}
-            className="gap-1"
+            className="gap-1 phone:hidden"
           >
             <Keyboard className="w-4 h-4" />
             {showKeyboardHelp ? 'Hide' : 'Show'} Keyboard
@@ -59,13 +59,11 @@ function App() {
           {/* Piano Section */}
           <div className="flex-1 w-full min-w-0 space-y-4">
             {/* Piano */}
-            <div className="overflow-x-auto pb-4">
-              <Piano className="min-w-max" />
-            </div>
+            <Piano />
 
             {/* Keyboard Overlay */}
             {showKeyboardHelp && (
-              <div className="bg-white rounded-lg shadow border border-gray-200 p-4">
+              <div className="bg-white rounded-lg shadow border border-gray-200 p-4 overflow-x-auto phone:hidden">
                 <h3 className="text-sm font-medium text-gray-700 mb-3">
                   Keyboard Layout
                 </h3>
@@ -80,7 +78,10 @@ function App() {
 
         {/* Footer */}
         <footer className="text-center text-sm text-gray-500 pt-4">
-          <p>
+          <p className="hidden phone:block">
+            Tap the keys, several at once for chords, or slide over them.
+          </p>
+          <p className="phone:hidden">
             Use your keyboard: Z-/ (low), A-; (mid), Q-P (high) • Number row plays scales • Hold Space to sustain • [ ] \ ' are overlap zones
           </p>
         </footer>

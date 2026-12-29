@@ -113,6 +113,27 @@ class InputManager {
     this.events?.onNoteOff(midi)
   }
 
+  /**
+   * The note the source holds, if any
+   */
+  getNoteOf(source: string): number | null {
+    return this.pressed.get(source) ?? null
+  }
+
+  /**
+   * Press or let go of the sustain pedal
+   */
+  setSustain(down: boolean): void {
+    this.sustaining = down
+    if (down) return
+
+    const notes = [...this.sustained]
+    this.sustained.clear()
+    for (const midi of notes) {
+      this.events?.onNoteOff(midi)
+    }
+  }
+
   private _handleKeyDown(event: KeyboardEvent): void {
     // Ignore if modifier keys are held
     if (event.metaKey || event.ctrlKey || event.altKey) return
@@ -140,7 +161,7 @@ class InputManager {
 
   private _handleKeyUp(event: KeyboardEvent): void {
     if (event.code === SUSTAIN_CODE) {
-      this.releaseSustain()
+      this.setSustain(false)
       return
     }
 
@@ -155,16 +176,7 @@ class InputManager {
     event.preventDefault()
 
     // A repeat does not press the pedal again after a blur or Stop All
-    if (!event.repeat) this.sustaining = true
-  }
-
-  private releaseSustain(): void {
-    const notes = [...this.sustained]
-    this.sustained.clear()
-    this.sustaining = false
-    for (const midi of notes) {
-      this.events?.onNoteOff(midi)
-    }
+    if (!event.repeat) this.setSustain(true)
   }
 
   private _handleBlur(): void {

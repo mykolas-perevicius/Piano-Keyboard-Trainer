@@ -18,6 +18,7 @@ const buttonVariants = cva(
         secondary:
           "bg-gray-200 text-gray-900 shadow-sm hover:bg-gray-300",
         ghost: "hover:bg-gray-100",
+        dark: "text-gray-300 hover:bg-gray-700",
         link: "text-blue-600 underline-offset-4 hover:underline",
       },
       size: {
@@ -41,12 +42,18 @@ export interface ButtonProps
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, ...props }, ref) => {
+  ({ className, variant, size, asChild = false, onClick, ...props }, ref) => {
     const Comp = asChild ? Slot : "button"
     return (
       <Comp
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
+        onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
+          onClick?.(event)
+          // Give up the focus after a click or tap (not after Enter), so that
+          // Space sustains notes again instead of pressing this button
+          if (event.detail > 0) event.currentTarget.blur()
+        }}
         {...props}
       />
     )

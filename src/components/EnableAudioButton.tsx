@@ -10,7 +10,8 @@ export function EnableAudioButton() {
       <div className="text-center space-y-2">
         <h1 className="text-3xl font-bold text-gray-900">Piano Trainer</h1>
         <p className="text-gray-600">
-          Learn to play scales using your computer keyboard
+          Learn to play scales
+          <span className="phone:hidden"> using your computer keyboard</span>
         </p>
       </div>
 
@@ -23,7 +24,10 @@ export function EnableAudioButton() {
         Enable Sound
       </Button>
 
-      <div className="text-sm text-gray-500 max-w-md text-center">
+      <p className="hidden phone:block text-sm text-gray-500 text-center">
+        Then tap the piano keys to play. Turn your phone on its side for more keys.
+      </p>
+      <div className="phone:hidden text-sm text-gray-500 max-w-md text-center">
         <p>
           Click to enable audio. Then use your keyboard to play:
         </p>

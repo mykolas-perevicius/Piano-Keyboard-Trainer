@@ -92,6 +92,9 @@ class AudioEngine {
   noteOn(midi: number, velocity: number = 0.8): void {
     if (!this.context || !this.masterGain) return
 
+    // Phones pause the sound after a call or a switch to another app
+    if (this.context.state !== 'running') this.context.resume().catch(() => {})
+
     // If note already playing, stop it first
     if (this.voices.has(midi)) {
       this.noteOff(midi)

@@ -1,5 +1,18 @@
 @import "tailwindcss";
 
+/* A small touch screen, upright or on its side, that most likely has no keyboard */
+@custom-variant phone {
+  @media (pointer: coarse) and (max-width: 639px), (pointer: coarse) and (max-height: 500px) {
+    @slot;
+  }
+}
+@custom-variant short (@media (max-height: 500px));
+
+/* No zoom on a double tap, which is easily made while playing */
+html {
+  touch-action: manipulation;
+}
+
 @theme {
   --color-piano-white: #f8f8f8;
   --color-piano-black: #1a1a1a;

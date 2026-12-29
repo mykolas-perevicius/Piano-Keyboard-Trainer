@@ -1,97 +1,116 @@
-import { memo, type PointerEvent } from 'react'
+import { type PointerEvent } from 'react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { PianoKey } from './PianoKey'
+import { SustainButton } from './SustainButton'
+import { Button } from '@/components/ui/button'
 import { useAppStore, useActiveNotes, useTargetNote, useWrongNote } from '@/store/appStore'
-import { countWhiteKeys, isBlackKey } from '@/audio/midi'
+import { useElementWidth } from '@/hooks/useElementWidth'
+import { usePianoView } from '@/hooks/usePianoView'
+import { countWhiteKeys, midiToNoteName } from '@/audio/midi'
+import { getKeyPosition } from '@/lib/pianoLayout'
 import { keyMapper } from '@/input/KeyMapper'
 import { inputManager } from '@/input/InputManager'
 
-// Piano range: C3 (48) to C6 (84)
-const PIANO_START = 48
-const PIANO_END = 84
+const pointerSource = (event: PointerEvent) => `pointer-${event.pointerId}`
 
-interface PianoProps {
-  className?: string
+/** The note of the piano key an element belongs to */
+function getMidiOf(element: Element | null): number | null {
+  const key = element?.closest<HTMLElement>('[data-midi]')
+  return key ? Number(key.dataset.midi) : null
 }
 
-export const Piano = memo(function Piano({ className }: PianoProps) {
+export function Piano() {
   const activeNotes = useActiveNotes()
   const targetNote = useTargetNote()
   const wrongNote = useWrongNote()
   const settings = useAppStore((s) => s.settings)
+  const [ref, width] = useElementWidth<HTMLDivElement>()
+  const { view, moveDown, moveUp } = usePianoView(width)
 
-  // Generate array of MIDI notes
-  const allNotes: number[] = []
-  for (let midi = PIANO_START; midi <= PIANO_END; midi++) {
-    allNotes.push(midi)
-  }
-
-  // Separate white and black keys
-  const whiteKeys = allNotes.filter((m) => !isBlackKey(m))
-  const blackKeys = allNotes.filter((m) => isBlackKey(m))
+  const notes: number[] = []
+  for (let midi = view.low; midi <= view.high; midi++) notes.push(midi)
 
   // Each pointer (the mouse, or one of several fingers) holds its own key
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     // Main button only; Ctrl+click is a right click on a Mac
     if (event.button !== 0 || event.ctrlKey) return
-    const key = (event.target as Element).closest<HTMLElement>('[data-midi]')
-    if (!key) return
+    const midi = getMidiOf(event.target as Element)
+    if (midi === null) return
     // So that letting go outside the piano is noticed too
     event.currentTarget.setPointerCapture(event.pointerId)
-    inputManager.press(`pointer-${event.pointerId}`, Number(key.dataset.midi))
+    inputManager.press(pointerSource(event), midi)
+  }
+
+  // Slide over the keys to play them all. Not in lessons, where a finger that
+  // rolls onto the next key would count as a wrong note.
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const source = pointerSource(event)
+    const held = inputManager.getNoteOf(source)
+    if (held === null || useAppStore.getState().mode !== 'free-play') return
+    const midi = getMidiOf(document.elementFromPoint(event.clientX, event.clientY))
+    if (midi !== null && midi !== held) inputManager.press(source, midi)
   }
 
   const handlePointerEnd = (event: PointerEvent<HTMLDivElement>) => {
-    inputManager.release(`pointer-${event.pointerId}`)
+    inputManager.release(pointerSource(event))
   }
 
-  // A black key is centred (by PianoKey) on the line between two white keys
-  const getBlackKeyOffset = (midi: number): number => countWhiteKeys(PIANO_START, midi)
-
   return (
-    <div className={className}>
-      <div
-        className="relative inline-flex bg-gray-800 p-4 rounded-lg shadow-xl"
-        onPointerDown={handlePointerDown}
-        onPointerUp={handlePointerEnd}
-        onPointerCancel={handlePointerEnd}
-      >
-        {/* White keys */}
-        <div className="flex">
-          {whiteKeys.map((midi) => (
-            <PianoKey
-              key={midi}
-              midi={midi}
-              isActive={activeNotes.has(midi)}
-              isTarget={targetNote === midi}
-              isWrong={wrongNote === midi}
-              showNoteLabel={settings.showNoteLabels}
-              keyLabel={settings.showKeyLabels ? keyMapper.getLabelForMidi(midi) : null}
-            />
-          ))}
+    <div className="bg-gray-800 p-2 sm:p-4 rounded-lg shadow-xl select-none">
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <div className="flex items-center gap-1 text-sm text-gray-300">
+          <Button
+            variant="dark"
+            size="icon"
+            onClick={moveDown ?? undefined}
+            disabled={!moveDown}
+            aria-label="Lower octave"
+          >
+            <ChevronLeft />
+          </Button>
+          <span className="w-16 text-center" data-testid="piano-range">
+            {width > 0 && `${midiToNoteName(view.low)}–${midiToNoteName(view.high)}`}
+          </span>
+          <Button
+            variant="dark"
+            size="icon"
+            onClick={moveUp ?? undefined}
+            disabled={!moveUp}
+            aria-label="Higher octave"
+          >
+            <ChevronRight />
+          </Button>
         </div>
+        <SustainButton />
+      </div>
 
-        {/* Black keys - positioned absolutely */}
-        <div className="absolute top-4 left-4 flex">
-          {blackKeys.map((midi) => (
-            <div
-              key={midi}
-              className="absolute"
-              style={{
-                left: `${getBlackKeyOffset(midi) * 48}px`, // 48px = white key width
-              }}
-            >
+      <div ref={ref}>
+        {width > 0 && (
+          <div
+            // touch-none: a finger on the keys neither scrolls nor zooms the page
+            className="relative mx-auto h-40 phone:h-52 short:h-36 touch-none"
+            style={{ width: view.keyWidth * countWhiteKeys(view.low, view.high) }}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerEnd}
+            onPointerCancel={handlePointerEnd}
+            onContextMenu={(event) => event.preventDefault()} // Also a long press
+          >
+            {notes.map((midi) => (
               <PianoKey
+                key={midi}
                 midi={midi}
+                {...getKeyPosition(midi, view)}
                 isActive={activeNotes.has(midi)}
                 isTarget={targetNote === midi}
                 isWrong={wrongNote === midi}
                 showNoteLabel={settings.showNoteLabels}
                 keyLabel={settings.showKeyLabels ? keyMapper.getLabelForMidi(midi) : null}
               />
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )
-})
+}

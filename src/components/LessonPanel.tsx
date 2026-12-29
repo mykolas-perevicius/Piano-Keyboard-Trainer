@@ -137,7 +137,7 @@ export function LessonPanel() {
                     {midiToNoteName(targetNote)}
                   </p>
                   {!keyMapper.isPlayable(targetNote) && (
-                    <p className="text-xs text-green-700 mt-2">
+                    <p className="text-xs text-green-700 mt-2 phone:hidden">
                       Not on your keys with this Base. Click it on the piano, or change Base.
                     </p>
                   )}

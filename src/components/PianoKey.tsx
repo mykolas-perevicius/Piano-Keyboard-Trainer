@@ -4,6 +4,8 @@ import { midiToNoteName, isBlackKey } from '@/audio/midi'
 
 interface PianoKeyProps {
   midi: number
+  left: number
+  width: number
   isActive: boolean
   isTarget: boolean
   isWrong: boolean
@@ -13,6 +15,8 @@ interface PianoKeyProps {
 
 export const PianoKey = memo(function PianoKey({
   midi,
+  left,
+  width,
   isActive,
   isTarget,
   isWrong,
@@ -24,8 +28,8 @@ export const PianoKey = memo(function PianoKey({
 
   // Base styles for white and black keys
   const baseStyles = isBlack
-    ? 'absolute z-10 h-24 w-8 -ml-4 rounded-b-md'
-    : 'relative h-40 w-12 rounded-b-lg border-x border-b border-gray-300'
+    ? 'z-10 h-3/5 rounded-b-md'
+    : 'h-full rounded-b-lg border-x border-b border-gray-300'
 
   // Color styles based on state
   const colorStyles = cn(
@@ -48,6 +52,7 @@ export const PianoKey = memo(function PianoKey({
   return (
     <button
       className={cn(
+        'absolute top-0',
         baseStyles,
         colorStyles,
         'flex flex-col items-center justify-end pb-2 transition-colors duration-75',
@@ -56,6 +61,7 @@ export const PianoKey = memo(function PianoKey({
         isBlack && 'shadow-lg'
       )}
       type="button"
+      style={{ left, width }}
       data-midi={midi}
       data-target={isTarget}
       aria-pressed={isActive}
@@ -65,7 +71,7 @@ export const PianoKey = memo(function PianoKey({
       {keyLabel && (
         <span
           className={cn(
-            'text-xs font-mono mb-1',
+            'text-xs font-mono mb-1 phone:hidden',
             textColor,
             isBlack ? 'text-[10px]' : ''
           )}

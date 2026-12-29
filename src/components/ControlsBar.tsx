@@ -37,6 +37,7 @@ interface ControlsBarProps {
 export function ControlsBar({ onPanic }: ControlsBarProps) {
   const settings = useAppStore((s) => s.settings)
   const updateSettings = useAppStore((s) => s.updateSettings)
+  const setOctaveShift = useAppStore((s) => s.setOctaveShift)
 
   const handleVolumeChange = (value: number[]) => {
     const volume = value[0]
@@ -55,6 +56,8 @@ export function ControlsBar({ onPanic }: ControlsBarProps) {
     // Before the settings, so that the key labels redraw with the new mapping
     keyMapper.setBaseMidi(anchorMidi)
     updateSettings({ anchorMidi })
+    // Show the keys that the keyboard now plays
+    setOctaveShift(0)
   }
 
   const handleNumberRowModeChange = (value: string) => {
@@ -64,9 +67,9 @@ export function ControlsBar({ onPanic }: ControlsBarProps) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-6 p-4 bg-white rounded-lg shadow border border-gray-200">
+    <div className="flex flex-wrap items-center gap-6 phone:gap-x-4 phone:gap-y-3 p-4 phone:p-3 bg-white rounded-lg shadow border border-gray-200">
       {/* Volume Control */}
-      <div className="flex items-center gap-3 min-w-[200px]">
+      <div className="flex items-center gap-3 min-w-[200px] phone:min-w-0 phone:grow">
         {settings.volume > 0 ? (
           <Volume2 className="w-5 h-5 text-gray-600" />
         ) : (
@@ -77,7 +80,7 @@ export function ControlsBar({ onPanic }: ControlsBarProps) {
           onValueChange={handleVolumeChange}
           max={1}
           step={0.05}
-          className="w-32"
+          className="w-32 phone:w-full phone:min-w-20"
         />
         <span className="text-sm text-gray-600 w-10">
           {Math.round(settings.volume * 100)}%
@@ -100,8 +103,8 @@ export function ControlsBar({ onPanic }: ControlsBarProps) {
         </Select>
       </div>
 
-      {/* Base Note Select */}
-      <div className="flex items-center gap-2">
+      {/* Base Note Select - like the two below, about the computer keyboard only */}
+      <div className="flex items-center gap-2 phone:hidden">
         <Label htmlFor="base-note" className="text-sm text-gray-600">
           Base
         </Label>
@@ -123,7 +126,7 @@ export function ControlsBar({ onPanic }: ControlsBarProps) {
       </div>
 
       {/* Number Row Mode Select */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 phone:hidden">
         <Label htmlFor="number-row" className="text-sm text-gray-600">
           123
         </Label>
@@ -159,7 +162,7 @@ export function ControlsBar({ onPanic }: ControlsBarProps) {
           </Label>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 phone:hidden">
           <Switch
             id="key-labels"
             checked={settings.showKeyLabels}

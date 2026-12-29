@@ -24,6 +24,10 @@ interface AppState {
   settings: Settings
   updateSettings: (updates: Partial<Settings>) => void
 
+  // Octaves the on-screen piano is moved from where it starts
+  octaveShift: number
+  setOctaveShift: (shift: number) => void
+
   // Lesson target note (for highlighting on piano)
   targetNote: number | null
   setTargetNote: (note: number | null) => void
@@ -66,6 +70,10 @@ export const useAppStore = create<AppState>((set, get) => ({
       saveSettings(newSettings)
       return { settings: newSettings }
     }),
+
+  // Piano view
+  octaveShift: 0,
+  setOctaveShift: (shift) => set({ octaveShift: shift }),
 
   // Target note for lessons
   targetNote: null,
