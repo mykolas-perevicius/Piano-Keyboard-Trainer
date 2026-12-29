@@ -3,6 +3,7 @@ import { Card, CardHeader } from '@/components/ui/card'
 import { useAppStore } from '@/store/appStore'
 import { stopLesson } from '@/lessons/lessonActions'
 import { stopSong } from '@/songs/songActions'
+import { stopReplay } from '@/recording/takeActions'
 import { cn } from '@/lib/utils'
 import { LessonPanel } from './LessonPanel'
 import { SongPanel } from './SongPanel'
@@ -20,6 +21,7 @@ export function PracticePanel() {
   const isActive = mode === 'lesson-active' || mode === 'song-active'
 
   const handleSelect = (id: TabId) => {
+    stopReplay() // The song listened to, whose stop button goes away
     // Also clears the result of a finished one
     if (tab === 'scales') stopLesson()
     else stopSong()

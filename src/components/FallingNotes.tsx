@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import { useAppStore } from '@/store/appStore'
 import { useSongStore } from '@/store/songStore'
 import { getSong, type SongId } from '@/songs/songs'
@@ -28,7 +28,7 @@ interface FallingNotesProps {
  * The notes of a song falling onto their keys. The bottom edge is where each one
  * is to be played, and where it waits.
  */
-export function FallingNotes({ songId, view, width }: FallingNotesProps) {
+export const FallingNotes = memo(function FallingNotes({ songId, view, width }: FallingNotesProps) {
   const { notes } = getSong(songId)
   const index = useSongStore((s) => s.run.index)
   const points = useSongStore((s) => s.run.points)
@@ -112,4 +112,4 @@ export function FallingNotes({ songId, view, width }: FallingNotesProps) {
       )}
     </div>
   )
-}
+})
