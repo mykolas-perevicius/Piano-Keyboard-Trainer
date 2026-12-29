@@ -72,8 +72,8 @@ export function synthesizePianoNote(midi: number, rate: number): Float32Array {
     if (partial > 1 && frequency > Math.min(HIGHEST_PARTIAL, rate * 0.45)) break
     const level =
       Math.sin(Math.PI * partial * STRIKE_POSITION) *
-      Math.pow(partial, -0.8) *
-      Math.exp(-frequency / 3500) *
+      Math.pow(partial, -0.7) *
+      Math.exp(-frequency / 4500) *
       (frequency / (frequency + 70)) // A soundboard is too small for the lowest tones
     const seconds = decay / (1 + 0.22 * (partial - 1) + frequency / 4000)
     // The strings of a key are not quite alike. At first they move together and die

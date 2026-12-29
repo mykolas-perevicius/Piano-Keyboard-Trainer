@@ -109,7 +109,7 @@ export function startPianoVoice(
   filter.Q.value = -3 // dB: no bump
   filter.frequency.value = Math.min(
     context.sampleRate / 2,
-    500 + 2.2 * midiToFrequency(midi) + 9000 * velocity * velocity
+    250 + 1.2 * midiToFrequency(midi) + 8000 * Math.pow(velocity, 2.5)
   )
 
   const level = context.createGain()

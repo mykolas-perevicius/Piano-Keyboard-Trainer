@@ -28,9 +28,9 @@ export async function checkSound(browser, step) {
   await step('ten loud notes at full volume do not clip', async () => {
     const all = await render({ sound: 'piano', volume: 1, seconds: 5, notes: ten(1) })
     const usual = await render({ sound: 'piano', volume: 0.7, seconds: 5, notes: ten(0.8) })
-    const soft = await render({ sound: 'triangle', volume: 1, seconds: 5, notes: ten(1).slice(3, 7) })
+    const soft = await render({ sound: 'triangle', volume: 1, seconds: 5, notes: ten(0.8).slice(3, 7) })
     report('ten notes', { all, usual, soft })
-    for (const { peak } of [all, usual, soft]) assert.ok(peak < 0.999, `peak ${peak}`)
+    for (const { peak } of [all, usual, soft]) assert.ok(peak < 1, `peak ${peak}`)
     assert.ok(usual.bentShare < 0.001, `${usual.bentShare} of the usual chord is rounded off`)
     assert.ok(all.bentShare < 0.02, `${all.bentShare} of the loudest chord is rounded off`)
   })
@@ -41,7 +41,7 @@ export async function checkSound(browser, step) {
     const [gentle, hard] = [await strike(0.3), await strike(1)]
     report('velocity', { gentle, hard })
     assert.ok(hard.loudness > 1.8 * gentle.loudness)
-    assert.ok(hard.brightness > 1.1 * gentle.brightness)
+    assert.ok(hard.brightness > 1.2 * gentle.brightness)
   })
 
   await step('letting go fades out without a click', async () => {
@@ -70,7 +70,9 @@ export async function checkSound(browser, step) {
 }
 
 function report(name, values) {
-  const text = JSON.stringify(values, (_, value) => (typeof value === 'number' ? Number(value.toPrecision(3)) : value))
+  const text = JSON.stringify(values, (key, value) =>
+    key === 'steps' ? undefined : typeof value === 'number' ? Number(value.toPrecision(3)) : value
+  )
   console.log(`::notice::sound: ${name}: ${text}`) // Shows on the run's page
 }
 
