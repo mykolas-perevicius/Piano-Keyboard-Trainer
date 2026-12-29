@@ -42,7 +42,7 @@ export function LessonPanel() {
   }
 
   return (
-    <Card className="w-80">
+    <Card className="w-full lg:w-80 lg:shrink-0">
       <CardHeader className="pb-3">
         <CardTitle className="text-lg">Scale Practice</CardTitle>
       </CardHeader>

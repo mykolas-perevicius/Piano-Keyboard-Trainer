@@ -57,7 +57,7 @@ function App() {
         {/* Main Content */}
         <div className="flex flex-col lg:flex-row gap-6 items-start">
           {/* Piano Section */}
-          <div className="flex-1 space-y-4">
+          <div className="flex-1 w-full min-w-0 space-y-4">
             {/* Piano */}
             <div className="overflow-x-auto pb-4">
               <Piano className="min-w-max" />
