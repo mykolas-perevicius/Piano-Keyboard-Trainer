@@ -443,6 +443,36 @@ async function steps(page, step, device, options) {
       await unlit(64)
     })
 
+    await step('Space sustains after a click on a list or a switch, and works them after Tab', async () => {
+      const sustains = async () => {
+        await page.keyboard.down('Space')
+        await page.keyboard.press('KeyC')
+        await page.waitForTimeout(100)
+        await lit(50)
+        await page.keyboard.up('Space')
+        await unlit(50)
+      }
+      await page.locator('#waveform').click()
+      await page.getByRole('option', { name: 'Soft' }).click()
+      await sustains()
+      const notes = page.getByRole('switch', { name: 'Notes' })
+      await notes.click()
+      await sustains()
+      await page.getByRole('switch', { name: 'Notes', checked: false }).waitFor()
+
+      await notes.focus()
+      await page.keyboard.press('Space')
+      await page.getByRole('switch', { name: 'Notes', checked: true }).waitFor()
+      await page.locator('#waveform').focus()
+      await page.keyboard.press('Space')
+      await page.getByRole('option', { name: 'Piano' }).waitFor()
+      await page.keyboard.press('ArrowUp')
+      await page.keyboard.press('Enter')
+      await page.locator('#waveform').getByText('Piano').waitFor()
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'waveform')
+      await page.evaluate(() => document.activeElement.blur())
+    })
+
     await step('the base note moves the key labels', async () => {
       assert.match(await key(48).innerText(), /Z/)
       await page.locator('#base-note').click()
