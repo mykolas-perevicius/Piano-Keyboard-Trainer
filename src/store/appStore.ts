@@ -3,9 +3,7 @@ import { loadSettings, saveSettings, type StoredSettings } from '@/lib/storage'
 
 export type AppMode = 'init' | 'free-play' | 'lesson-idle' | 'lesson-active' | 'lesson-complete'
 
-export interface Settings extends StoredSettings {
-  // All settings from StoredSettings plus any runtime-only settings
-}
+export type Settings = StoredSettings
 
 interface AppState {
   // App mode
