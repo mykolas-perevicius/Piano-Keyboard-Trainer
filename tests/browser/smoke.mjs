@@ -124,6 +124,9 @@ async function steps(page, step, device, options, shoot) {
   const cdp = await page.context().newCDPSession(page)
   const touch = (type, points = []) =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((point, id) => ({ ...point, id })) })
+  // Lifts one of the fingers put down by touchStart, by its place in that list
+  const liftFinger = (id, point) =>
+    cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ ...point, id }] })
 
   // Holds one note at a time: a computer key or a finger. With the base on C3 the
   // rows of the keyboard play upwards from it, key by key.
@@ -413,7 +416,7 @@ async function steps(page, step, device, options, shoot) {
     const points = await Promise.all([60, 64, 67].map(pointOn))
     await touch('touchStart', points)
     for (const midi of [60, 64, 67]) await lit(midi)
-    await touch('touchMove', points.slice(0, 2)) // One finger less
+    await liftFinger(2, points[2])
     await unlit(67)
     await lit(64)
     await touch('touchEnd')
@@ -442,9 +445,10 @@ async function steps(page, step, device, options, shoot) {
     const pedal = await page.getByRole('button', { name: 'Hold to sustain' }).boundingBox()
     const pedalPoint = { x: pedal.x + 20, y: pedal.y + 15 }
     await touch('touchStart', [pedalPoint])
-    await touch('touchStart', [pedalPoint, await pointOn(60)])
+    const keyPoint = await pointOn(60)
+    await touch('touchStart', [pedalPoint, keyPoint])
     await lit(60)
-    await touch('touchMove', [pedalPoint]) // The other finger is gone
+    await liftFinger(1, keyPoint)
     await page.waitForTimeout(100)
     await lit(60)
     const pressed = page.getByRole('button', { name: 'Hold to sustain', pressed: true })
