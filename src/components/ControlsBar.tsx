@@ -12,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { MidiButton } from './MidiButton'
 import { Volume2, VolumeX, Square } from 'lucide-react'
 import type { NumberRowMode } from '@/input/keymaps'
 
@@ -175,6 +176,8 @@ export function ControlsBar({ onPanic }: ControlsBarProps) {
           </Label>
         </div>
       </div>
+
+      <MidiButton />
 
       {/* Panic Button */}
       <Button

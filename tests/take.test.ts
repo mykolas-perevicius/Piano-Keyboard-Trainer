@@ -64,7 +64,7 @@ test('anything but a whole, sensible take is refused', () => {
     'cut off after the key': code(1, 0, 60),
     'cut off in a number': code(1, 0, 60, 200),
     'an endless number': code(1, 255, 255, 255, 255, 1, 60, 50),
-    'a key below the piano': code(1, 0, 35, 50),
+    'a key below the piano': code(1, 0, 20, 50),
     'a key above the piano': code(1, 0, 121, 50),
     'a note without length': code(1, 0, 60, 0),
     'a note past the longest time': code(1, 255, 255, 5, 60, 50),
@@ -84,7 +84,7 @@ test('random text never throws, and gives only playable notes', () => {
     const length = 1 + Math.floor(random() * 40)
     const text = 'AQ' + Array.from({ length }, () => alphabet[Math.floor(random() * 64)]).join('')
     for (const { midi, start, duration } of decodeTake(text) ?? []) {
-      assert.ok(midi >= 36 && midi <= 120 && start >= 0 && duration > 0)
+      assert.ok(midi >= 21 && midi <= 120 && start >= 0 && duration > 0)
       assert.ok(start + duration <= MAX_TAKE_MS)
     }
   }

@@ -7,6 +7,7 @@ import {
   getKeyPosition,
   getNoteRange,
   getPianoView,
+  getShiftTo,
   PIANO_HIGH,
   PIANO_LOW,
   type PianoViewOptions,
@@ -36,9 +37,21 @@ test('keys fill the width and stay wide enough to hit', () => {
 test('the octave buttons move the view, up to the ends of the piano', () => {
   assert.equal(names(view(PHONE, { octaveShift: 1 })), 'C5-C6')
   assert.equal(names(view(DESKTOP, { octaveShift: -1 })), 'C2-C5')
-  assert.equal(names(view(DESKTOP, { octaveShift: -9 })), 'C2-C5')
+  assert.equal(names(view(DESKTOP, { octaveShift: -9 })), 'A0-A3')
   assert.equal(names(view(DESKTOP, { octaveShift: 9 })), 'C6-C9')
   assert.equal(names(view(PHONE, { octaveShift: 9 })), 'C8-C9')
+})
+
+test('the view moves to any key, and not during a lesson', () => {
+  const options = { baseMidi: 48, octaveShift: 0 }
+  for (const width of [PHONE, 780, DESKTOP]) {
+    for (let midi = PIANO_LOW; midi <= PIANO_HIGH; midi++) {
+      const { low, high } = view(width, { octaveShift: getShiftTo({ ...options, width }, midi) })
+      assert.ok(low <= midi && high >= midi, `${midiToNoteName(midi)} on ${width}px`)
+    }
+  }
+  assert.equal(getShiftTo({ ...options, width: DESKTOP }, 60), 0)
+  assert.equal(getShiftTo({ ...options, width: PHONE, range: { low: 60, high: 72 } }, 30), 0)
 })
 
 test('every key of the computer keyboard is on the piano', () => {

@@ -9,10 +9,10 @@ import { takeRecorder } from '@/recording/TakeRecorder'
 const held = { player: new Set<number>(), replay: new Set<number>() }
 
 /** Show and sound a note, without scoring or recording it */
-export function startNote(by: keyof typeof held, midi: number): void {
+export function startNote(by: keyof typeof held, midi: number, velocity?: number): void {
   held[by].add(midi)
   useAppStore.getState().noteOn(midi)
-  audioEngine.noteOn(midi)
+  audioEngine.noteOn(midi, velocity)
 }
 
 export function stopNote(by: keyof typeof held, midi: number): void {
@@ -23,17 +23,17 @@ export function stopNote(by: keyof typeof held, midi: number): void {
 }
 
 /**
- * Start a note, from the keyboard or the on-screen piano: show it, sound it,
+ * Start a note, from a keyboard or the on-screen piano: show it, sound it,
  * record it, and score it when a lesson or song is running.
  *
  * Reads the stores when called instead of through hooks. A handler that changed
  * with every lesson step would restart the InputManager, which releases all held
  * notes and so cut each correct note short.
  */
-export function playNoteOn(midi: number): void {
+export function playNoteOn(midi: number, velocity?: number): void {
   const { mode, settings, setMode, setTargetNote, flashWrongNote } = useAppStore.getState()
 
-  startNote('player', midi)
+  startNote('player', midi, velocity)
   takeRecorder.noteOn(midi)
 
   if (mode === 'song-active') {

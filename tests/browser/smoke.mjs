@@ -37,7 +37,10 @@ for (const [device, options] of Object.entries(DEVICES)) {
     }
   }
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-  await steps(page, step, device, options)
+  await page.addInitScript(fakeMidi)
+  // CI keeps these, to look at afterwards
+  const shoot = (name) => page.screenshot({ path: `shots/${device}, ${name}.png`.replaceAll(' ', '-') })
+  await steps(page, step, device, options, shoot)
   await context.close()
 }
 
@@ -49,6 +52,33 @@ if (problems.length) {
   process.exit(1)
 }
 console.log('Browser check passed.')
+
+// In the page: MIDI keyboards that the check can plug in and play. This browser has no
+// real ones, and would ask for permission.
+function fakeMidi() {
+  const inputs = new Map()
+  const access = { inputs, onstatechange: null }
+  window.midi = {
+    requests: 0,
+    plugIn(id, name) {
+      inputs.set(id, { id, name, state: 'connected', onmidimessage: null, open: async () => {} })
+      access.onstatechange?.({})
+    },
+    unplug(id) {
+      inputs.get(id).state = 'disconnected'
+      inputs.delete(id)
+      access.onstatechange?.({})
+    },
+    send: (id, ...bytes) => inputs.get(id).onmidimessage?.({ data: new Uint8Array(bytes) }),
+  }
+  Object.defineProperty(navigator, 'requestMIDIAccess', {
+    configurable: true,
+    value: async () => {
+      window.midi.requests++
+      return access
+    },
+  })
+}
 
 // Presses play and returns the keys that light up until the end, in order. Looking
 // for each key in turn could miss a short note.
@@ -71,7 +101,7 @@ async function getReplayedNotes(page, name) {
   })
 }
 
-async function steps(page, step, device, options) {
+async function steps(page, step, device, options, shoot) {
   const isDesktop = device === 'desktop'
   const key = (midi) => page.locator(`[data-midi="${midi}"]`)
   const lit = (midi) => page.locator(`[data-midi="${midi}"][aria-pressed="true"]`).waitFor()
@@ -105,11 +135,13 @@ async function steps(page, step, device, options) {
     isDesktop ? page.keyboard.down(codes[midi]) : touch('touchStart', [await pointOn(midi)])
   const letGo = async (midi) => (isDesktop ? page.keyboard.up(codes[midi]) : touch('touchEnd'))
 
+  const startRange = { desktop: 'C3–C6', phone: 'C4–C5' }[device] ?? 'C3–C5'
   await step('enable sound', async () => {
     await page.goto(url)
     await page.getByRole('button', { name: 'Enable Sound' }).click()
     await key(60).waitFor()
-    await range({ desktop: 'C3–C6', phone: 'C4–C5' }[device] ?? 'C3–C5')
+    await range(startRange)
+    await shoot('start')
   })
 
   await step('a note is lit for as long as it is held', async () => {
@@ -246,6 +278,57 @@ async function steps(page, step, device, options) {
     await lit(60)
     await page.getByRole('button', { name: 'Stop', exact: true }).click()
     await unlit(60)
+  })
+
+  await step('a MIDI keyboard plays, with its pedal, until it is unplugged', async () => {
+    const send = (...bytes) => page.evaluate((message) => window.midi.send('keys', ...message), bytes)
+    const status = page.getByRole('status', { name: 'MIDI keyboard' })
+    assert.equal(await page.evaluate(() => window.midi.requests), 0, 'asked for MIDI before the click')
+    await page.getByRole('button', { name: 'Connect MIDI keyboard' }).click()
+    await status.getByText('Plug in your MIDI keyboard').waitFor()
+    await page.evaluate(() => window.midi.plugIn('keys', 'Test Keys 88'))
+    await status.getByText('Test Keys 88').waitFor()
+
+    await send(0x90, 64, 100)
+    await lit(64)
+    await send(0xb0, 64, 127) // Pedal down
+    await send(0x80, 64, 0)
+    await page.waitForTimeout(100)
+    await lit(64)
+    await page.getByRole('button', { name: 'Hold to sustain', pressed: true }).waitFor()
+    await send(0xb0, 64, 0)
+    await unlit(64)
+
+    // The piano on the screen follows to keys that it does not show
+    await page.waitForTimeout(2100)
+    await send(0x90, 21, 100)
+    await lit(21)
+    await send(0x90, 21, 0)
+    await unlit(21)
+    await page.waitForTimeout(2100)
+    const top = isDesktop ? 84 : 72
+    await send(0x90, top, 100)
+    await lit(top)
+    await range(startRange)
+
+    await page.evaluate(() => window.midi.unplug('keys'))
+    await unlit(top)
+    await status.getByText('Plug in your MIDI keyboard').waitFor()
+  })
+
+  await step('a browser without MIDI says so', async () => {
+    const context = await browser.newContext(options)
+    context.setDefaultTimeout(5000)
+    const visitor = await context.newPage()
+    await visitor.addInitScript(() => {
+      Object.defineProperty(navigator, 'requestMIDIAccess', { value: undefined })
+    })
+    await visitor.goto(url)
+    await visitor.getByRole('button', { name: 'Enable Sound' }).click()
+    await visitor.getByRole('button', { name: 'Connect MIDI keyboard' }).click()
+    await visitor.getByText("This browser can't use MIDI keyboards").waitFor()
+    assert.ok((await visitor.evaluate(() => document.documentElement.scrollWidth)) <= options.viewport.width + 1)
+    await context.close()
   })
 
   await step('leaving the page lets go of the notes and stops what is playing', async () => {

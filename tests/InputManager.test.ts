@@ -164,7 +164,8 @@ test('blur and Stop All release sustained notes and the pedal', () => {
     key('keyup', 'KeyZ')
     key('keydown', 'KeyX')
     release()
-    assert.deepEqual(log, ['on 48', 'on 49', 'off 49', 'off 48'])
+    assert.deepEqual(log.slice(0, 2), ['on 48', 'on 49'])
+    assert.deepEqual(log.slice(2).sort(), ['off 48', 'off 49'])
 
     // Space is still down, but has to be pressed again
     key('keydown', 'Space', { repeat: true })
@@ -264,6 +265,21 @@ test('the pedal stays down until everything that holds it has let go', () => {
   win.dispatchEvent(new Event('blur'))
   inputManager.setSustain('button', false)
   assert.deepEqual(log.slice(4), ['pedal down', 'pedal up'])
+})
+
+test('a blur leaves alone what a MIDI keyboard holds, a hidden tab does not', () => {
+  inputManager.press('midi-1/0/60', 60)
+  inputManager.setSustain('midi-1/0/pedal', true)
+  key('keydown', 'KeyZ')
+  key('keyup', 'KeyZ')
+  key('keydown', 'KeyX')
+  win.dispatchEvent(new Event('blur'))
+  assert.deepEqual(log, ['on 60', 'on 48', 'on 49']) // Its pedal still holds them
+  inputManager.setSustain('midi-1/0/pedal', false)
+  assert.deepEqual(log.slice(3), ['off 48', 'off 49'])
+  doc.hidden = true
+  doc.dispatchEvent(new Event('visibilitychange'))
+  assert.deepEqual(log.slice(5), ['off 60'])
 })
 
 test('Command lets go of the computer keys, whose release a Mac does not report', () => {

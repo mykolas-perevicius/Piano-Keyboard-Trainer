@@ -1,7 +1,7 @@
 import { countWhiteKeys, isBlackKey } from '@/audio/midi'
 
-/** Every key a computer key can reach, whatever the base note: C2 to C9 */
-export const PIANO_LOW = 36
+/** From the lowest key of a piano, A0, to the highest a computer key can reach, C9 */
+export const PIANO_LOW = 21
 export const PIANO_HIGH = 120
 
 // One, two or three octaves, with the C on top
@@ -73,6 +73,19 @@ export function getPianoView(options: PianoViewOptions): PianoView {
   let pageLow = low
   while (lastOf(pageLow, count) < focus) pageLow = lastOf(pageLow, count)
   return viewFrom(pageLow, count, width)
+}
+
+/**
+ * The octave shift that brings a key into view. A lesson, song or replay stays as it
+ * is, since its own notes are in view already.
+ */
+export function getShiftTo(options: PianoViewOptions, midi: number): number {
+  if (options.range) return options.octaveShift
+  const viewAt = (octaveShift: number) => getPianoView({ ...options, octaveShift })
+  let shift = options.octaveShift
+  while (viewAt(shift).low > Math.max(midi, PIANO_LOW)) shift--
+  while (viewAt(shift).high < Math.min(midi, PIANO_HIGH)) shift++
+  return shift
 }
 
 /** Left edge of a key from the left of the first one, and its width, in px */

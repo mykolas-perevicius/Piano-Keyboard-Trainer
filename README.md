@@ -1,6 +1,6 @@
 # Piano Trainer
 
-A browser-based piano training application that uses your computer keyboard as a piano. Practice scales, learn note positions, and improve your musical ear — no MIDI keyboard required.
+A browser-based piano training application that uses your computer keyboard as a piano. Practice scales, learn note positions, and improve your musical ear — no MIDI keyboard required, but you can plug one in.
 
 ![Piano Trainer](https://img.shields.io/badge/React-19-blue) ![TypeScript](https://img.shields.io/badge/TypeScript-5.6-blue) ![Tailwind](https://img.shields.io/badge/Tailwind-4.0-blue) ![License](https://img.shields.io/badge/License-MIT-green)
 
@@ -18,8 +18,14 @@ A browser-based piano training application that uses your computer keyboard as a
   - **Major Scale**: Full diatonic scale for melodic practice
   - **Octave**: Extends chromatic range for advanced players
 
+### MIDI Keyboards
+- Press Connect MIDI keyboard and play: velocity, sustain pedal, several keyboards at once
+- The browser is asked for MIDI only when you press the button
+- The piano on the screen follows you over all 88 keys, and lessons, songs and recordings take MIDI notes too
+- Needs a browser with Web MIDI: Chrome, Edge or Firefox on a computer, or Chrome on Android. Safari and every browser on an iPhone lack it, and the button says so.
+
 ### Interactive Piano Display
-- Up to 3 octaves at a time out of C2 to C9, as many as fit the screen
+- Up to 3 octaves at a time out of A0 to C9, as many as fit the screen
 - Real-time key highlighting as you play
 - Optional note labels (C, D, E...) and keyboard labels (Q, W, E...)
 - Target note highlighting for guided practice
@@ -153,10 +159,11 @@ src/
 │   ├── KeyboardOverlay.tsx
 │   └── ControlsBar.tsx
 ├── hooks/           # Custom React hooks
-├── input/           # Keyboard mapping, and all key and pointer presses
+├── input/           # Keyboard mapping, and all key, pointer and MIDI presses
 │   ├── keymaps.ts
 │   ├── KeyMapper.ts
 │   ├── InputManager.ts
+│   ├── MidiInput.ts # MIDI keyboards
 │   └── playNote.ts
 ├── lessons/         # Scale lessons
 │   ├── scales.ts

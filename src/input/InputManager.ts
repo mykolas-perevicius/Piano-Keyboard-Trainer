@@ -1,7 +1,7 @@
 import { keyMapper } from './KeyMapper'
 
 export interface InputEvents {
-  onNoteOn: (midi: number) => void
+  onNoteOn: (midi: number, velocity?: number) => void // Velocity from 0 to 1
   onNoteOff: (midi: number) => void
   onSustain?: (down: boolean) => void // The pedal went down or came up
 }
@@ -9,14 +9,17 @@ export interface InputEvents {
 const SUSTAIN_CODE = 'Space'
 // Sources of the computer keyboard start with this
 const KEY_PREFIX = 'key-'
+/** Sources of MIDI keyboards start with this */
+export const MIDI_PREFIX = 'midi-'
 
 /**
- * InputManager turns key presses, and presses on the on-screen piano, into MIDI
- * events. Prevents key repeat, ignores modifier keys, and cleans up on blur
+ * InputManager turns key presses, and presses on the on-screen piano and on MIDI
+ * keyboards, into note events. Prevents key repeat, ignores modifier keys, and
+ * cleans up on blur.
  * Space works as a sustain pedal: notes let go while it is down sound on until
  * it is up
  */
-class InputManager {
+export class InputManager {
   // What is held down (computer keys, and the sources given to press) and the note
   // each one started. The mapping can change while a key is down, so the note to
   // release is remembered rather than looked up again.
@@ -92,11 +95,15 @@ class InputManager {
    * Let go of everything held by sources that start with the prefix
    */
   releaseAllOf(prefix: string): void {
+    this.releaseWhere((source) => source.startsWith(prefix))
+  }
+
+  private releaseWhere(matches: (source: string) => boolean): void {
     for (const source of [...this.pressed.keys()]) {
-      if (source.startsWith(prefix)) this.release(source)
+      if (matches(source)) this.release(source)
     }
     for (const source of [...this.pedals]) {
-      if (source.startsWith(prefix)) this.setSustain(source, false)
+      if (matches(source)) this.setSustain(source, false)
     }
   }
 
@@ -104,14 +111,14 @@ class InputManager {
    * Start a note held by the given source, such as a key code or one finger. A
    * note held by several sources sounds until the last one lets go.
    */
-  press(source: string, midi: number): void {
+  press(source: string, midi: number, velocity?: number): void {
     if (!this.isListening) return
 
     this.release(source) // In case the end of its last press was missed
     this.pressed.set(source, midi)
     // Played again while sustained: end the old note before the new one
     if (this.sustained.delete(midi)) this.events?.onNoteOff(midi)
-    this.events?.onNoteOn(midi)
+    this.events?.onNoteOn(midi, velocity)
   }
 
   /**
@@ -208,8 +215,9 @@ class InputManager {
   }
 
   private _handleBlur(): void {
-    // Release all notes when window loses focus
-    this.releaseAllNotes()
+    // Without the focus the end of a key press goes unnoticed. MIDI keyboards need
+    // no focus.
+    this.releaseWhere((source) => !source.startsWith(MIDI_PREFIX))
   }
 
   private _handleVisibilityChange(): void {
