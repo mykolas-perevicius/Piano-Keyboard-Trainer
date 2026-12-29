@@ -50,6 +50,27 @@ if (problems.length) {
 }
 console.log('Browser check passed.')
 
+// Presses play and returns the keys that light up until the end, in order. Looking
+// for each key in turn could miss a short note.
+async function getReplayedNotes(page, name) {
+  await page.evaluate(() => {
+    window.litNotes = []
+    window.litObserver = new MutationObserver((changes) => {
+      for (const { target } of changes) {
+        if (target.ariaPressed === 'true' && target.dataset.midi) window.litNotes.push(Number(target.dataset.midi))
+      }
+    })
+    window.litObserver.observe(document.body, { subtree: true, attributeFilter: ['aria-pressed'] })
+  })
+  await page.getByRole('button', { name: `Play ${name}` }).click()
+  await page.getByRole('button', { name: `Stop ${name}` }).waitFor()
+  await page.getByRole('button', { name: `Play ${name}` }).waitFor()
+  return page.evaluate(() => {
+    window.litObserver.disconnect()
+    return window.litNotes
+  })
+}
+
 async function steps(page, step, device, options) {
   const isDesktop = device === 'desktop'
   const key = (midi) => page.locator(`[data-midi="${midi}"]`)
@@ -173,15 +194,13 @@ async function steps(page, step, device, options) {
     }
     await page.getByRole('button', { name: 'Stop recording' }).click()
     await page.getByText(/^3 notes, 0:0\d$/).waitFor()
-    await page.getByRole('button', { name: 'Play take 1' }).click()
-    for (const midi of [60, 64, 62]) await lit(midi)
-    await page.getByRole('button', { name: 'Play take 1' }).waitFor() // Ended
+    assert.deepEqual(await getReplayedNotes(page, 'take 1'), [60, 64, 62])
     await unlit(62)
 
     await page.getByRole('button', { name: 'Share' }).click()
     await page.getByText('Link copied').waitFor()
     link = await page.evaluate(() => navigator.clipboard.readText())
-    assert.match(link, /#take=[\w-]{16}$/) // 13 bytes for 3 notes
+    assert.match(link, /#take=[\w-]{14}$/) // 10 bytes for 3 notes
   })
 
   await step('a shared link plays for someone else', async () => {
@@ -194,10 +213,7 @@ async function steps(page, step, device, options) {
     await visitor.getByText('Someone sent you a recording').waitFor()
     await visitor.getByRole('button', { name: 'Enable Sound' }).click()
     await visitor.getByText('Shared with you: 3 notes').waitFor()
-    await visitor.getByRole('button', { name: 'Play shared recording' }).click()
-    for (const midi of [60, 64]) {
-      await visitor.locator(`[data-midi="${midi}"][aria-pressed="true"]`).waitFor()
-    }
+    assert.deepEqual(await getReplayedNotes(visitor, 'shared recording'), [60, 64, 62])
     await visitor.getByRole('button', { name: 'Keep' }).click()
     await visitor.getByRole('button', { name: 'Play take 1' }).waitFor()
     assert.equal(new URL(visitor.url()).hash, '')
