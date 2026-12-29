@@ -248,6 +248,31 @@ async function steps(page, step, device, options) {
     await unlit(60)
   })
 
+  await step('leaving the page lets go of the notes and stops what is playing', async () => {
+    await page.getByRole('button', { name: 'Listen' }).click()
+    await lit(60)
+    await showPiano()
+    await hold(69)
+    await lit(69)
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await unlit(69)
+    await unlit(60)
+    await page.getByRole('button', { name: 'Listen' }).waitFor()
+    await letGo(69)
+    await page.evaluate(() => {
+      delete document.hidden
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await hold(69)
+    await lit(69)
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    await unlit(69)
+    await letGo(69)
+  })
+
   if (isDesktop) {
     await step('Space sustains, also right after a click on a button', async () => {
       await page.getByRole('button', { name: 'Stop All' }).click()
@@ -307,6 +332,13 @@ async function steps(page, step, device, options) {
     for (const midi of [60, 64, 67]) await lit(midi)
     await touch('touchEnd')
     for (const midi of [60, 64, 67]) await unlit(midi)
+  })
+
+  await step('a touch that the phone takes over lets go of its note', async () => {
+    await touch('touchStart', [await pointOn(64)])
+    await lit(64)
+    await touch('touchCancel')
+    await unlit(64)
   })
 
   await step('a finger slides from key to key', async () => {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
-import { audioEngine } from '../src/audio/AudioEngine'
+import { AudioEngine, audioEngine } from '../src/audio/AudioEngine'
 
 // Just enough Web Audio to see which voices start and stop and where the volume goes
 class FakeParam {
@@ -8,33 +8,42 @@ class FakeParam {
   setValueAtTime(value: number) { this.value = value }
   setTargetAtTime(value: number) { this.value = value }
   linearRampToValueAtTime(value: number) { this.value = value }
-  cancelScheduledValues() {}
 }
 class FakeNode {
   type = ''
   gain = new FakeParam()
   frequency = new FakeParam()
-  stopped = false
-  connect() {}
+  isStopped = false
+  isConnected = false
+  onended = () => {}
+  connect(node: unknown) { this.isConnected = true; return node }
+  disconnect() { this.isConnected = false }
   start() {}
-  stop() { this.stopped = true }
+  stop() { this.isStopped = true }
 }
 const gains: FakeNode[] = []
+const oscillators: FakeNode[] = []
 class FakeAudioContext {
   state = 'running'
   destination = {}
   time = 0
-  get currentTime() { return (this.time += 0.001) }
-  createGain() {
-    const node = new FakeNode()
-    gains.push(node)
-    return node
-  }
-  createOscillator() { return new FakeNode() }
+  calls: string[] = []
+  isStuck = false // As Safari can be: said to run, with its clock standing still
+  get currentTime() { return this.isStuck ? this.time : (this.time += 0.001) }
+  createGain() { return add(gains) }
+  createOscillator() { return add(oscillators) }
+  async resume() { this.calls.push('resume'); this.state = 'running'; this.isStuck = false }
+  async suspend() { this.calls.push('suspend'); this.state = 'suspended' }
+}
+function add(nodes: FakeNode[]) {
+  const node = new FakeNode()
+  nodes.push(node)
+  return node
 }
 Object.assign(globalThis, { AudioContext: FakeAudioContext })
 
-await audioEngine.initialize()
+const context = new FakeAudioContext()
+audioEngine.initialize(context as unknown as AudioContext)
 const master = gains[0].gain
 
 beforeEach(() => {
@@ -71,4 +80,43 @@ test('moving the volume during a chord does not leave later notes quieter', () =
   audioEngine.setVolume(0.5)
   for (const midi of [60, 64, 67]) audioEngine.noteOff(midi)
   assert.equal(master.value, 0.5)
+})
+
+test('a note that has ended leaves nothing connected', () => {
+  gains.length = oscillators.length = 0
+  audioEngine.noteOn(60)
+  const nodes = [...gains, ...oscillators]
+  assert.equal(nodes.every((node) => node.isConnected), true)
+  audioEngine.noteOff(60)
+  assert.equal(oscillators[0].isStopped, true)
+  oscillators[0].onended()
+  assert.equal(nodes.some((node) => node.isConnected), false)
+})
+
+test('a note gets the sound going again after an interruption, as on an iPhone', () => {
+  context.calls = []
+  audioEngine.noteOn(60)
+  assert.deepEqual(context.calls, [])
+  context.state = 'interrupted'
+  audioEngine.noteOn(62)
+  assert.deepEqual(context.calls, ['resume'])
+})
+
+test('a sound clock that stands still when the page comes back is restarted', async () => {
+  context.calls = []
+  await audioEngine.recover()
+  assert.deepEqual(context.calls, [])
+  context.isStuck = true
+  await audioEngine.recover()
+  assert.deepEqual(context.calls, ['suspend', 'resume'])
+})
+
+test('without a sound context nothing breaks', async () => {
+  const engine = new AudioEngine()
+  engine.noteOn(60)
+  engine.noteOff(60)
+  engine.panic()
+  engine.wake()
+  await engine.recover()
+  assert.deepEqual(engine.getActiveNotes(), [])
 })

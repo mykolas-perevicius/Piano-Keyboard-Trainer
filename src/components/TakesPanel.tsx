@@ -3,8 +3,8 @@ import { Circle, Play, Square, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAppStore } from '@/store/appStore'
 import { useTakeStore } from '@/store/takeStore'
-import { dismissSharedTake } from '@/hooks/useSharedTake'
-import { startRecording, startReplay, stopRecording, stopReplay } from '@/recording/takeActions'
+import { dismissSharedTake, SHARED_TAKE_ID } from '@/hooks/useSharedTake'
+import { startRecording, startReplay, stopRecording, stopReplay, stopReplayOf } from '@/recording/takeActions'
 import { takeRecorder } from '@/recording/TakeRecorder'
 import { getTakeLength, getTakeLink, type TakeNote } from '@/recording/take'
 import { MAX_SAVED_TAKES, type SavedTake } from '@/lib/savedTakes'
@@ -39,7 +39,7 @@ export function TakesPanel() {
       {sharedTake && (
         <div className="flex flex-wrap items-center gap-2 p-2 pl-3 bg-blue-50 border border-blue-200 rounded-md">
           <p className="grow text-sm text-blue-800">Shared with you: {describe(sharedTake)}</p>
-          <ReplayButton id="shared" notes={sharedTake} label="shared recording" />
+          <ReplayButton id={SHARED_TAKE_ID} notes={sharedTake} label="shared recording" />
           <Button
             variant="outline"
             size="sm"
@@ -128,7 +128,7 @@ function TakeRow({ take: { number, notes } }: { take: SavedTake }) {
   }
 
   const handleDelete = () => {
-    if (useTakeStore.getState().replay?.id === `take-${number}`) stopReplay()
+    stopReplayOf(`take-${number}`)
     remove(number)
   }
 

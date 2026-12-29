@@ -42,3 +42,22 @@ test('stopping lets go of what is held, and nothing follows', () => {
   stop()
   assert.equal(log.length, 4)
 })
+
+test('after the page was frozen the take goes on, without a burst of missed notes', () => {
+  let time = 0
+  const many = Array.from({ length: 20 }, (_, i) => ({ midi: 60 + i, start: i * 200, duration: 100 }))
+  replay(many, handlers, () => time)
+  const pass = (ms: number) => {
+    time += ms
+    mock.timers.tick(ms)
+  }
+  pass(1)
+  time += 60_000 // Frozen: time goes by, timers do not
+  pass(100)
+  assert.deepEqual(log, ['on 60', 'off 60'])
+  pass(100)
+  assert.deepEqual(log.slice(2), ['on 61'])
+  pass(50) // A short delay is made up for
+  pass(150)
+  assert.deepEqual(log.slice(3), ['off 61', 'on 62'])
+})

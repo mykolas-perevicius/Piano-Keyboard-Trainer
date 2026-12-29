@@ -1,58 +1,57 @@
-import { midiToFrequency } from './midi'
-
-interface Voice {
-  oscillator: OscillatorNode
-  gainNode: GainNode
-  midi: number
-  startTime: number
-}
-
-interface EnvelopeParams {
-  attack: number   // seconds
-  decay: number    // seconds
-  sustain: number  // 0-1 level
-  release: number  // seconds
-}
-
-const DEFAULT_ENVELOPE: EnvelopeParams = {
-  attack: 0.01,    // 10ms
-  decay: 0.08,     // 80ms
-  sustain: 0.7,
-  release: 0.12,   // 120ms
-}
+import { startWaveVoice, type Voice } from './Voice'
 
 const MAX_POLYPHONY = 16
 
-class AudioEngine {
-  private context: AudioContext | null = null
+export class AudioEngine {
+  private context: BaseAudioContext | null = null
   private masterGain: GainNode | null = null
   private voices: Map<number, Voice> = new Map()
   private volume: number = 0.5
   private waveform: OscillatorType = 'triangle'
-  private envelope: EnvelopeParams = DEFAULT_ENVELOPE
 
   /**
-   * Initialize the AudioContext - must be called after user gesture
+   * Set up the sound - must be called after a user gesture. Tests give an
+   * OfflineAudioContext.
    */
-  async initialize(): Promise<void> {
+  initialize(context?: BaseAudioContext): void {
     if (this.context) return
 
-    this.context = new AudioContext()
+    // Otherwise an iPhone with its ring switch off plays nothing
+    const { audioSession } = navigator as { audioSession?: { type: string } }
+    if (audioSession) audioSession.type = 'playback'
+
+    this.context = context ?? new AudioContext()
     this.masterGain = this.context.createGain()
     this.masterGain.gain.value = this.volume
     this.masterGain.connect(this.context.destination)
 
-    // Resume context if suspended (browser policy)
-    if (this.context.state === 'suspended') {
-      await this.context.resume()
-    }
+    // Not waited for: during a phone call it can take until the call ends
+    this.wake()
   }
 
   /**
-   * Check if audio is initialized and ready
+   * Get the sound going again if the browser has paused it, as phones do for a
+   * call or another app. Cheap when there is nothing to do. Some browsers only
+   * allow it while the player presses something.
    */
-  isReady(): boolean {
-    return this.context !== null && this.context.state === 'running'
+  wake(): void {
+    const { context } = this
+    if (context instanceof AudioContext && context.state !== 'running') context.resume().catch(() => {})
+  }
+
+  /**
+   * For when the page comes back into view. Safari may then say that the sound is
+   * running while its clock stands still. Pausing and resuming gets it going.
+   */
+  async recover(): Promise<void> {
+    this.wake()
+    const { context } = this
+    if (!(context instanceof AudioContext)) return
+    const time = context.currentTime
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    if (context.state !== 'running' || context.currentTime !== time) return
+    await context.suspend().catch(() => {})
+    this.wake()
   }
 
   /**
@@ -91,56 +90,18 @@ class AudioEngine {
    */
   noteOn(midi: number, velocity: number = 0.8): void {
     if (!this.context || !this.masterGain) return
-
-    // Phones pause the sound after a call or a switch to another app
-    if (this.context.state !== 'running') this.context.resume().catch(() => {})
+    this.wake()
 
     // If note already playing, stop it first
-    if (this.voices.has(midi)) {
-      this.noteOff(midi)
-    }
+    this.noteOff(midi)
 
     // Voice stealing if at max polyphony
     if (this.voices.size >= MAX_POLYPHONY) {
       const oldestMidi = this.findOldestVoice()
-      if (oldestMidi !== null) {
-        this.noteOff(oldestMidi)
-      }
+      if (oldestMidi !== null) this.noteOff(oldestMidi)
     }
 
-    const now = this.context.currentTime
-
-    // Create oscillator
-    const oscillator = this.context.createOscillator()
-    oscillator.type = this.waveform
-    oscillator.frequency.value = midiToFrequency(midi)
-
-    // Create gain for envelope
-    const gainNode = this.context.createGain()
-    gainNode.gain.setValueAtTime(0, now)
-
-    // ADSR envelope - Attack and Decay
-    const peakGain = velocity
-    const sustainGain = velocity * this.envelope.sustain
-
-    gainNode.gain.linearRampToValueAtTime(peakGain, now + this.envelope.attack)
-    gainNode.gain.linearRampToValueAtTime(
-      sustainGain,
-      now + this.envelope.attack + this.envelope.decay
-    )
-
-    // Connect and start
-    oscillator.connect(gainNode)
-    gainNode.connect(this.masterGain)
-    oscillator.start(now)
-
-    // Store voice
-    this.voices.set(midi, {
-      oscillator,
-      gainNode,
-      midi,
-      startTime: now,
-    })
+    this.voices.set(midi, startWaveVoice(this.context, this.masterGain, this.waveform, midi, velocity))
     this.updateMasterGain()
   }
 
@@ -151,15 +112,7 @@ class AudioEngine {
     const voice = this.voices.get(midi)
     if (!voice || !this.context) return
 
-    const now = this.context.currentTime
-
-    // Cancel scheduled values and apply release
-    voice.gainNode.gain.cancelScheduledValues(now)
-    voice.gainNode.gain.setValueAtTime(voice.gainNode.gain.value, now)
-    voice.gainNode.gain.linearRampToValueAtTime(0, now + this.envelope.release)
-
-    // Stop and cleanup after release
-    voice.oscillator.stop(now + this.envelope.release + 0.01)
+    voice.release(this.context.currentTime)
     this.voices.delete(midi)
     this.updateMasterGain()
   }
@@ -170,13 +123,8 @@ class AudioEngine {
   panic(): void {
     if (!this.context) return
 
-    const now = this.context.currentTime
-    for (const [midi, voice] of this.voices) {
-      voice.gainNode.gain.cancelScheduledValues(now)
-      voice.gainNode.gain.setValueAtTime(0, now)
-      voice.oscillator.stop(now + 0.01)
-      this.voices.delete(midi)
-    }
+    for (const voice of this.voices.values()) voice.silence(this.context.currentTime)
+    this.voices.clear()
     this.updateMasterGain()
   }
 

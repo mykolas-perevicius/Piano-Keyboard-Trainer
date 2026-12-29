@@ -29,6 +29,11 @@ export function stopReplay(): void {
   useTakeStore.getState().setReplay(null)
 }
 
+/** Stop the replay with the given id, if that is the one playing */
+export function stopReplayOf(id: string): void {
+  if (useTakeStore.getState().replay?.id === id) stopReplay()
+}
+
 /**
  * Record what the player plays, in free play as well as in a lesson or song
  */

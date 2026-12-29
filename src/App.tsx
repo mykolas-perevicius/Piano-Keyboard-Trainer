@@ -6,6 +6,7 @@ import { ControlsBar } from '@/components/ControlsBar'
 import { PracticePanel } from '@/components/PracticePanel'
 import { TakesPanel } from '@/components/TakesPanel'
 import { KeyboardOverlay } from '@/components/KeyboardOverlay'
+import { usePageReturn } from '@/hooks/usePageReturn'
 import { useSharedTake } from '@/hooks/useSharedTake'
 import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
@@ -16,6 +17,7 @@ function App() {
   const mode = useAppStore((s) => s.mode)
   const settings = useAppStore((s) => s.settings)
   const { panic } = useKeyboardInput()
+  usePageReturn()
   useSharedTake()
   const [showKeyboardHelp, setShowKeyboardHelp] = useState(false)
 

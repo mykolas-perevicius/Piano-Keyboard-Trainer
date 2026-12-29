@@ -6,6 +6,10 @@ interface ReplayHandlers {
   onEnd: () => void // Not called when stopped
 }
 
+// A phone can freeze a page for a while. Notes later than this are not caught up
+// with all at once: the rest of the take moves back instead.
+const MAX_DELAY_MS = 300
+
 /**
  * Play a take in real time. Returns a function that stops it and lets go of the
  * notes still held.
@@ -17,12 +21,14 @@ export function replay(
 ): () => void {
   const events = getTakeEvents(notes)
   const held = new Set<number>()
-  const startedAt = now()
+  let startedAt = now()
   let next = 0
   let timer: ReturnType<typeof setTimeout>
 
   // Each wait is measured from the start, so that delays do not add up
   const run = () => {
+    const delay = now() - startedAt - events[next].at
+    if (delay > MAX_DELAY_MS) startedAt += delay
     const time = now() - startedAt
     for (; next < events.length && events[next].at <= time; next++) {
       const { midi, on } = events[next]
