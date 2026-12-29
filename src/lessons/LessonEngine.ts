@@ -16,7 +16,7 @@ export function generateSequence(config: LessonConfig): number[] {
   const { scaleId, rootMidi, mode, repeatCount } = config
 
   const ascending = getScaleNotes(scaleId, rootMidi)
-  const descending = [...ascending].reverse().slice(1) // Skip duplicate octave
+  const descending = [...ascending].reverse()
 
   let baseSequence: number[] = []
 
@@ -28,7 +28,7 @@ export function generateSequence(config: LessonConfig): number[] {
       baseSequence = descending
       break
     case 'both':
-      baseSequence = [...ascending, ...descending]
+      baseSequence = [...ascending, ...descending.slice(1)] // Skip duplicate octave
       break
     case 'random':
       // Shuffle the ascending notes
@@ -55,6 +55,61 @@ function shuffleArray<T>(array: T[]): T[] {
     ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
   }
   return shuffled
+}
+
+export interface LessonStats {
+  correct: number
+  wrong: number
+  streak: number
+  bestStreak: number
+}
+
+export interface LessonProgress {
+  sequence: number[]
+  currentIndex: number
+  stats: LessonStats
+}
+
+export interface NoteResult {
+  correct: boolean
+  expected: number | null  // Note that was asked for, null after the end
+  next: number | null      // Note to play next, null when the lesson is done
+  done: boolean
+  currentIndex: number
+  stats: LessonStats
+}
+
+/**
+ * Score a played note. The lesson moves on after a correct note, or after any
+ * note with advanceOnWrong.
+ */
+export function scoreNote(
+  { sequence, currentIndex, stats }: LessonProgress,
+  midi: number,
+  advanceOnWrong: boolean = false
+): NoteResult {
+  if (currentIndex >= sequence.length) {
+    return { correct: false, expected: null, next: null, done: true, currentIndex, stats }
+  }
+
+  const expected = sequence[currentIndex]
+  const correct = midi === expected
+  const streak = correct ? stats.streak + 1 : 0
+  const newIndex = correct || advanceOnWrong ? currentIndex + 1 : currentIndex
+
+  return {
+    correct,
+    expected,
+    next: sequence[newIndex] ?? null,
+    done: newIndex >= sequence.length,
+    currentIndex: newIndex,
+    stats: {
+      correct: stats.correct + (correct ? 1 : 0),
+      wrong: stats.wrong + (correct ? 0 : 1),
+      streak,
+      bestStreak: Math.max(stats.bestStreak, streak),
+    },
+  }
 }
 
 /**

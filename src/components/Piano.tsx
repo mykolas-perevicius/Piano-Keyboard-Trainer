@@ -1,7 +1,7 @@
 import { memo, useCallback } from 'react'
 import { PianoKey } from './PianoKey'
 import { useAppStore, useActiveNotes, useTargetNote, useWrongNote } from '@/store/appStore'
-import { audioEngine } from '@/audio/AudioEngine'
+import { playNoteOff, playNoteOn } from '@/input/playNote'
 import { isBlackKey } from '@/audio/midi'
 
 // Piano range: C3 (48) to C6 (84)
@@ -17,8 +17,6 @@ export const Piano = memo(function Piano({ className }: PianoProps) {
   const targetNote = useTargetNote()
   const wrongNote = useWrongNote()
   const settings = useAppStore((s) => s.settings)
-  const noteOn = useAppStore((s) => s.noteOn)
-  const noteOff = useAppStore((s) => s.noteOff)
 
   // Generate array of MIDI notes
   const allNotes: number[] = []
@@ -31,19 +29,12 @@ export const Piano = memo(function Piano({ className }: PianoProps) {
   const blackKeys = allNotes.filter((m) => isBlackKey(m))
 
   // Handle mouse click on key
-  const handleKeyClick = useCallback(
-    (midi: number) => {
-      noteOn(midi)
-      audioEngine.noteOn(midi)
+  const handleKeyClick = useCallback((midi: number) => {
+    playNoteOn(midi)
 
-      // Release after a short delay for click
-      setTimeout(() => {
-        noteOff(midi)
-        audioEngine.noteOff(midi)
-      }, 200)
-    },
-    [noteOn, noteOff]
-  )
+    // Release after a short delay for click
+    setTimeout(() => playNoteOff(midi), 200)
+  }, [])
 
   // Calculate black key position based on which white key it's after
   const getBlackKeyOffset = (midi: number): number => {

@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { scoreNote, type LessonStats, type NoteResult } from '@/lessons/LessonEngine'
 import type { ScaleId } from '@/lessons/scales'
 
 export interface LessonEvent {
@@ -6,13 +7,6 @@ export interface LessonEvent {
   expected: number
   played: number
   timestamp: number
-}
-
-export interface LessonStats {
-  correct: number
-  wrong: number
-  streak: number
-  bestStreak: number
 }
 
 interface LessonState {
@@ -28,7 +22,7 @@ interface LessonState {
 
   // Actions
   startLesson: (scaleId: ScaleId, rootMidi: number, sequence: number[]) => void
-  submitNote: (midi: number) => { correct: boolean; expected: number; done: boolean }
+  submitNote: (midi: number, advanceOnWrong?: boolean) => NoteResult
   endLesson: () => void
   resetStats: () => void
 }
@@ -58,45 +52,25 @@ export const useLessonStore = create<LessonState>((set, get) => ({
       events: [],
     }),
 
-  submitNote: (midi) => {
+  submitNote: (midi, advanceOnWrong) => {
     const state = get()
-    const { sequence, currentIndex, stats } = state
-
-    if (currentIndex >= sequence.length) {
-      return { correct: false, expected: -1, done: true }
-    }
-
-    const expected = sequence[currentIndex]
-    const correct = midi === expected
+    const result = scoreNote(state, midi, advanceOnWrong)
+    if (result.expected === null) return result
 
     const event: LessonEvent = {
-      type: correct ? 'correct' : 'wrong',
-      expected,
+      type: result.correct ? 'correct' : 'wrong',
+      expected: result.expected,
       played: midi,
       timestamp: Date.now(),
     }
 
-    const newStats = { ...stats }
-    if (correct) {
-      newStats.correct++
-      newStats.streak++
-      newStats.bestStreak = Math.max(newStats.bestStreak, newStats.streak)
-    } else {
-      newStats.wrong++
-      newStats.streak = 0
-    }
-
-    // Advance if correct OR if advanceOnWrong is enabled (handled by caller)
-    const newIndex = correct ? currentIndex + 1 : currentIndex
-    const done = newIndex >= sequence.length
-
     set({
-      currentIndex: newIndex,
-      stats: newStats,
+      currentIndex: result.currentIndex,
+      stats: result.stats,
       events: [...state.events, event],
     })
 
-    return { correct, expected, done }
+    return result
   },
 
   endLesson: () =>
