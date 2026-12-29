@@ -1,9 +1,9 @@
-import { memo, useCallback } from 'react'
+import { memo, type PointerEvent } from 'react'
 import { PianoKey } from './PianoKey'
 import { useAppStore, useActiveNotes, useTargetNote, useWrongNote } from '@/store/appStore'
-import { playNoteOff, playNoteOn } from '@/input/playNote'
 import { countWhiteKeys, isBlackKey } from '@/audio/midi'
 import { keyMapper } from '@/input/KeyMapper'
+import { inputManager } from '@/input/InputManager'
 
 // Piano range: C3 (48) to C6 (84)
 const PIANO_START = 48
@@ -29,20 +29,32 @@ export const Piano = memo(function Piano({ className }: PianoProps) {
   const whiteKeys = allNotes.filter((m) => !isBlackKey(m))
   const blackKeys = allNotes.filter((m) => isBlackKey(m))
 
-  // Handle mouse click on key
-  const handleKeyClick = useCallback((midi: number) => {
-    playNoteOn(midi)
+  // Each pointer (the mouse, or one of several fingers) holds its own key
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    // Main button only; Ctrl+click is a right click on a Mac
+    if (event.button !== 0 || event.ctrlKey) return
+    const key = (event.target as Element).closest<HTMLElement>('[data-midi]')
+    if (!key) return
+    // So that letting go outside the piano is noticed too
+    event.currentTarget.setPointerCapture(event.pointerId)
+    inputManager.press(`pointer-${event.pointerId}`, Number(key.dataset.midi))
+  }
 
-    // Release after a short delay for click
-    setTimeout(() => playNoteOff(midi), 200)
-  }, [])
+  const handlePointerEnd = (event: PointerEvent<HTMLDivElement>) => {
+    inputManager.release(`pointer-${event.pointerId}`)
+  }
 
   // A black key is centred (by PianoKey) on the line between two white keys
   const getBlackKeyOffset = (midi: number): number => countWhiteKeys(PIANO_START, midi)
 
   return (
     <div className={className}>
-      <div className="relative inline-flex bg-gray-800 p-4 rounded-lg shadow-xl">
+      <div
+        className="relative inline-flex bg-gray-800 p-4 rounded-lg shadow-xl"
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePointerEnd}
+        onPointerCancel={handlePointerEnd}
+      >
         {/* White keys */}
         <div className="flex">
           {whiteKeys.map((midi) => (
@@ -54,7 +66,6 @@ export const Piano = memo(function Piano({ className }: PianoProps) {
               isWrong={wrongNote === midi}
               showNoteLabel={settings.showNoteLabels}
               keyLabel={settings.showKeyLabels ? keyMapper.getLabelForMidi(midi) : null}
-              onClick={() => handleKeyClick(midi)}
             />
           ))}
         </div>
@@ -76,8 +87,7 @@ export const Piano = memo(function Piano({ className }: PianoProps) {
                 isWrong={wrongNote === midi}
                 showNoteLabel={settings.showNoteLabels}
                 keyLabel={settings.showKeyLabels ? keyMapper.getLabelForMidi(midi) : null}
-                onClick={() => handleKeyClick(midi)}
-              />
+                />
             </div>
           ))}
         </div>

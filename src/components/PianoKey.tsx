@@ -9,7 +9,6 @@ interface PianoKeyProps {
   isWrong: boolean
   showNoteLabel: boolean
   keyLabel: string | null
-  onClick?: () => void
 }
 
 export const PianoKey = memo(function PianoKey({
@@ -19,7 +18,6 @@ export const PianoKey = memo(function PianoKey({
   isWrong,
   showNoteLabel,
   keyLabel,
-  onClick,
 }: PianoKeyProps) {
   const isBlack = isBlackKey(midi)
   const noteName = midiToNoteName(midi)
@@ -57,7 +55,9 @@ export const PianoKey = memo(function PianoKey({
         'select-none cursor-pointer',
         isBlack && 'shadow-lg'
       )}
-      onMouseDown={onClick}
+      type="button"
+      data-midi={midi}
+      aria-pressed={isActive}
       tabIndex={-1}
       aria-label={noteName}
     >

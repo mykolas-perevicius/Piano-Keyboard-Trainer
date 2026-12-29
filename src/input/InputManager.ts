@@ -8,14 +8,15 @@ export interface InputEvents {
 const SUSTAIN_CODE = 'Space'
 
 /**
- * InputManager handles keyboard input and translates to MIDI events
- * Prevents key repeat, ignores modifier keys, and cleans up on blur
+ * InputManager turns key presses, and presses on the on-screen piano, into MIDI
+ * events. Prevents key repeat, ignores modifier keys, and cleans up on blur
  * Space works as a sustain pedal: notes let go while it is down sound on until
  * it is up
  */
 class InputManager {
-  // Held keys and the note each one started. The mapping can change while a key
-  // is down, so the note to release is remembered rather than looked up again.
+  // What is held down (key codes, and the pointers given to press) and the note
+  // each one started. The mapping can change while a key is down, so the note to
+  // release is remembered rather than looked up again.
   private pressed: Map<string, number> = new Map()
   private sustaining: boolean = false
   // Notes no key holds any more, kept sounding by the pedal
@@ -81,6 +82,36 @@ class InputManager {
     }
   }
 
+  /**
+   * Start a note held by the given source, such as a key code or one finger. A
+   * note held by several sources sounds until the last one lets go.
+   */
+  press(source: string, midi: number): void {
+    if (!this.isListening) return
+
+    this.pressed.set(source, midi)
+    // Played again while sustained: end the old note before the new one
+    if (this.sustained.delete(midi)) this.events?.onNoteOff(midi)
+    this.events?.onNoteOn(midi)
+  }
+
+  /**
+   * Let go of whatever the source holds, if anything
+   */
+  release(source: string): void {
+    const midi = this.pressed.get(source)
+    if (midi === undefined) return
+
+    this.pressed.delete(source)
+
+    if (this.getPressedNotes().includes(midi)) return
+    if (this.sustaining) {
+      this.sustained.add(midi)
+      return
+    }
+    this.events?.onNoteOff(midi)
+  }
+
   private _handleKeyDown(event: KeyboardEvent): void {
     // Ignore if modifier keys are held
     if (event.metaKey || event.ctrlKey || event.altKey) return
@@ -103,10 +134,7 @@ class InputManager {
     // Ignore if event is repeat (key held down) or already pressed
     if (event.repeat || this.pressed.has(event.code)) return
 
-    this.pressed.set(event.code, midi)
-    // Played again while sustained: end the old note before the new one
-    if (this.sustained.delete(midi)) this.events?.onNoteOff(midi)
-    this.events?.onNoteOn(midi)
+    this.press(event.code, midi)
   }
 
   private _handleKeyUp(event: KeyboardEvent): void {
@@ -115,19 +143,7 @@ class InputManager {
       return
     }
 
-    // Only release if we tracked this key
-    const midi = this.pressed.get(event.code)
-    if (midi === undefined) return
-
-    this.pressed.delete(event.code)
-
-    // Overlap keys share a note: keep it sounding until the last one is up
-    if (this.getPressedNotes().includes(midi)) return
-    if (this.sustaining) {
-      this.sustained.add(midi)
-      return
-    }
-    this.events?.onNoteOff(midi)
+    this.release(event.code)
   }
 
   private pressSustain(event: KeyboardEvent): void {
@@ -163,7 +179,7 @@ class InputManager {
   }
 
   private isButtonFocused(): boolean {
-    // Piano keys are out of the tab order and react to the mouse only, so one
+    // Piano keys are out of the tab order and react to the pointer only, so one
     // that was just clicked does not need Space
     return document.activeElement?.matches('button:not([tabindex="-1"])') ?? false
   }

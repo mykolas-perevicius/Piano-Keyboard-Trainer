@@ -198,3 +198,39 @@ test('Space sustains after a click on a piano key, which takes the focus', () =>
   key('keyup', 'KeyZ')
   assert.deepEqual(log, ['on 48'])
 })
+
+test('clicking a key that is also held on the keyboard does not cut its note short', () => {
+  key('keydown', 'KeyZ')
+  inputManager.press('pointer-1', 48)
+  inputManager.release('pointer-1')
+  assert.deepEqual(log, ['on 48', 'on 48'])
+  key('keyup', 'KeyZ')
+  assert.deepEqual(log.slice(2), ['off 48'])
+})
+
+test('two fingers hold a chord, and the pedal keeps it', () => {
+  inputManager.press('pointer-1', 60)
+  inputManager.press('pointer-2', 64)
+  assert.deepEqual(inputManager.getPressedNotes(), [60, 64])
+  inputManager.release('pointer-1')
+  key('keydown', 'Space')
+  inputManager.release('pointer-2')
+  assert.deepEqual(log, ['on 60', 'on 64', 'off 60'])
+  key('keyup', 'Space')
+  assert.deepEqual(log.slice(3), ['off 64'])
+})
+
+test('a pointer let go after a blur, or never pressed, does nothing', () => {
+  inputManager.press('pointer-1', 60)
+  win.dispatchEvent(new Event('blur'))
+  inputManager.release('pointer-1')
+  inputManager.release('pointer-2')
+  assert.deepEqual(log, ['on 60', 'off 60'])
+})
+
+test('nothing plays from the piano before the sound is on', () => {
+  inputManager.stop()
+  inputManager.press('pointer-1', 60)
+  assert.deepEqual(log, [])
+  assert.deepEqual(inputManager.getPressedNotes(), [])
+})
