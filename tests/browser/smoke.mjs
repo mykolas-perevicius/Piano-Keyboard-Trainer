@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
+import { checkOffline } from './offline.mjs'
 import { checkSound } from './sound.mjs'
 
 const DEVICES = {
@@ -39,20 +40,20 @@ for (const [device, options] of Object.entries(DEVICES)) {
   }
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.addInitScript(fakeMidi)
-  // CI keeps these, to look at afterwards
-  const shoot = (name) => page.screenshot({ path: `shots/${device}, ${name}.png`.replaceAll(' ', '-') })
-  await steps(page, step, device, options, shoot)
+  await steps(page, step, device, options)
   await context.close()
 }
 
-await checkSound(browser, async (name, run) => {
+const stepsOf = (part) => async (name, run) => {
   try {
     await run()
-    console.log(`sound: ${name}: ok`)
+    console.log(`${part}: ${name}: ok`)
   } catch (error) {
-    problems.push(`sound: ${name}: ${error.message.split('\n').slice(0, 4).join(' ')}`)
+    problems.push(`${part}: ${name}: ${error.message.split('\n').slice(0, 4).join(' ')}`)
   }
-})
+}
+await checkSound(browser, stepsOf('sound'))
+await checkOffline(browser, stepsOf('offline'))
 
 await browser.close()
 await server.close()
@@ -111,7 +112,7 @@ async function getReplayedNotes(page, name) {
   })
 }
 
-async function steps(page, step, device, options, shoot) {
+async function steps(page, step, device, options) {
   const isDesktop = device === 'desktop'
   const key = (midi) => page.locator(`[data-midi="${midi}"]`)
   const lit = (midi) => page.locator(`[data-midi="${midi}"][aria-pressed="true"]`).waitFor()
@@ -154,7 +155,6 @@ async function steps(page, step, device, options, shoot) {
     await page.getByRole('button', { name: 'Enable Sound' }).click()
     await key(60).waitFor()
     await range(startRange)
-    await shoot('start')
   })
 
   await step('a note is lit for as long as it is held', async () => {

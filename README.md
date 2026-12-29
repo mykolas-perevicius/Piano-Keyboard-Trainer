@@ -64,6 +64,10 @@ A browser-based piano training application that uses your computer keyboard as a
 - Adjustable volume, and a gentle limiter so that chords do not distort
 - Panic button to stop all notes
 
+### Offline
+- Opens without a connection once it has been opened with one, and can be installed on a phone or computer
+- A new version is loaded in the background and starts when you press Update, never in the middle of playing
+
 ### Settings Persistence
 - All preferences saved to localStorage
 - Base note, volume, waveform, and display options remembered
@@ -114,7 +118,7 @@ npm run build
 npm run preview  # Preview the build locally
 ```
 
-The build uses relative paths, so it can be served from any folder. The "Deploy to GitHub Pages" workflow publishes it, only when started by hand from the Actions tab.
+The build uses relative paths, so it can be served from any folder. It includes a service worker (`offline/sw.js`), which is not there in development. To see the changes of a new build at once, press Update in the page or close all its tabs. The "Deploy to GitHub Pages" workflow publishes it, only when started by hand from the Actions tab.
 
 ## Keyboard Layout
 
@@ -186,9 +190,11 @@ src/
 │   ├── replay.ts
 │   └── takeActions.ts
 ├── lib/             # Piano layout and saved data
+├── offline/         # Turning on the service worker
 ├── store/           # Zustand stores
 └── App.tsx
-tests/               # Unit tests (npm test), and browser/smoke.mjs with sound.mjs
+offline/             # Service worker, and the build step that lists its files
+tests/               # Unit tests (npm test), and the browser check (browser/smoke.mjs)
 ```
 
 ## How It Works
