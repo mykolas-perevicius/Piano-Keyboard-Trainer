@@ -3,9 +3,12 @@ import { keyMapper } from './KeyMapper'
 export interface InputEvents {
   onNoteOn: (midi: number) => void
   onNoteOff: (midi: number) => void
+  onSustain?: (down: boolean) => void // The pedal went down or came up
 }
 
 const SUSTAIN_CODE = 'Space'
+// Sources of the computer keyboard start with this
+const KEY_PREFIX = 'key-'
 
 /**
  * InputManager turns key presses, and presses on the on-screen piano, into MIDI
@@ -14,11 +17,12 @@ const SUSTAIN_CODE = 'Space'
  * it is up
  */
 class InputManager {
-  // What is held down (key codes, and the pointers given to press) and the note
+  // What is held down (computer keys, and the sources given to press) and the note
   // each one started. The mapping can change while a key is down, so the note to
   // release is remembered rather than looked up again.
   private pressed: Map<string, number> = new Map()
-  private sustaining: boolean = false
+  // What holds the sustain pedal down. It is up when the last one lets go.
+  private pedals: Set<string> = new Set()
   // Notes no key holds any more, kept sounding by the pedal
   private sustained: Set<number> = new Set()
   private events: InputEvents | null = null
@@ -42,7 +46,7 @@ class InputManager {
     // Capture: claim mapped keys before a focused control (e.g. a select's
     // type-ahead) reacts to them
     window.addEventListener('keydown', this.handleKeyDown, true)
-    window.addEventListener('keyup', this.handleKeyUp)
+    window.addEventListener('keyup', this.handleKeyUp, true)
     window.addEventListener('blur', this.handleBlur)
     document.addEventListener('visibilitychange', this.handleVisibilityChange)
   }
@@ -57,7 +61,7 @@ class InputManager {
     this.isListening = false
 
     window.removeEventListener('keydown', this.handleKeyDown, true)
-    window.removeEventListener('keyup', this.handleKeyUp)
+    window.removeEventListener('keyup', this.handleKeyUp, true)
     window.removeEventListener('blur', this.handleBlur)
     document.removeEventListener('visibilitychange', this.handleVisibilityChange)
   }
@@ -74,11 +78,25 @@ class InputManager {
    */
   releaseAllNotes(): void {
     const notes = [...this.getPressedNotes(), ...this.sustained]
+    const wasSustaining = this.pedals.size > 0
     this.pressed.clear()
     this.sustained.clear()
-    this.sustaining = false
+    this.pedals.clear()
     for (const midi of notes) {
       this.events?.onNoteOff(midi)
+    }
+    if (wasSustaining) this.events?.onSustain?.(false)
+  }
+
+  /**
+   * Let go of everything held by sources that start with the prefix
+   */
+  releaseAllOf(prefix: string): void {
+    for (const source of [...this.pressed.keys()]) {
+      if (source.startsWith(prefix)) this.release(source)
+    }
+    for (const source of [...this.pedals]) {
+      if (source.startsWith(prefix)) this.setSustain(source, false)
     }
   }
 
@@ -106,7 +124,7 @@ class InputManager {
     this.pressed.delete(source)
 
     if (this.getPressedNotes().includes(midi)) return
-    if (this.sustaining) {
+    if (this.pedals.size > 0) {
       this.sustained.add(midi)
       return
     }
@@ -121,11 +139,19 @@ class InputManager {
   }
 
   /**
-   * Press or let go of the sustain pedal
+   * Press or let go of the sustain pedal with the given source, as in press
    */
-  setSustain(down: boolean): void {
-    this.sustaining = down
-    if (down) return
+  setSustain(source: string, down: boolean): void {
+    if (!this.isListening) return
+
+    const wasSustaining = this.pedals.size > 0
+    if (down) this.pedals.add(source)
+    else this.pedals.delete(source)
+    const isSustaining = this.pedals.size > 0
+    if (isSustaining === wasSustaining) return
+
+    this.events?.onSustain?.(isSustaining)
+    if (isSustaining) return
 
     const notes = [...this.sustained]
     this.sustained.clear()
@@ -135,6 +161,9 @@ class InputManager {
   }
 
   private _handleKeyDown(event: KeyboardEvent): void {
+    // A Mac tells of no other key coming up while Command is down
+    if (event.key === 'Meta') this.releaseAllOf(KEY_PREFIX)
+
     // Ignore if modifier keys are held
     if (event.metaKey || event.ctrlKey || event.altKey) return
 
@@ -154,29 +183,28 @@ class InputManager {
     event.preventDefault()
 
     // Ignore if event is repeat (key held down) or already pressed
-    if (event.repeat || this.pressed.has(event.code)) return
+    const source = KEY_PREFIX + event.code
+    if (event.repeat || this.pressed.has(source)) return
 
-    this.press(event.code, midi)
+    this.press(source, midi)
   }
 
   private _handleKeyUp(event: KeyboardEvent): void {
-    if (event.code === SUSTAIN_CODE) {
-      this.setSustain(false)
-      return
-    }
-
-    this.release(event.code)
+    const source = KEY_PREFIX + event.code
+    if (event.code === SUSTAIN_CODE) this.setSustain(source, false)
+    else this.release(source)
   }
 
   private pressSustain(event: KeyboardEvent): void {
-    // Leave Space to a focused button, unless the pedal is already down
-    if (!this.sustaining && this.isButtonFocused()) return
+    // Leave Space to a focused button, unless it is already the pedal
+    const source = KEY_PREFIX + event.code
+    if (!this.pedals.has(source) && this.isButtonFocused()) return
 
     // Prevent scrolling the page, for key repeats too
     event.preventDefault()
 
     // A repeat does not press the pedal again after a blur or Stop All
-    if (!event.repeat) this.setSustain(true)
+    if (!event.repeat) this.setSustain(source, true)
   }
 
   private _handleBlur(): void {

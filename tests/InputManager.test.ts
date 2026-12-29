@@ -241,3 +241,50 @@ test('a pointer that presses again without letting go leaves no stuck note', () 
   inputManager.release('pointer-1')
   assert.deepEqual(log, ['on 60', 'off 60', 'on 62', 'off 62'])
 })
+
+test('the pedal stays down until everything that holds it has let go', () => {
+  inputManager.stop()
+  log = []
+  inputManager.start({
+    onNoteOn: (midi) => log.push(`on ${midi}`),
+    onNoteOff: (midi) => log.push(`off ${midi}`),
+    onSustain: (down) => log.push(`pedal ${down ? 'down' : 'up'}`),
+  })
+  inputManager.setSustain('button', true)
+  key('keydown', 'KeyZ')
+  key('keyup', 'KeyZ')
+  key('keydown', 'Space') // Tapped while the button is held
+  key('keyup', 'Space')
+  assert.deepEqual(log, ['pedal down', 'on 48'])
+  inputManager.setSustain('button', false)
+  assert.deepEqual(log.slice(2), ['pedal up', 'off 48'])
+
+  // Told of the end once, also when it is lifted by a blur
+  inputManager.setSustain('button', true)
+  win.dispatchEvent(new Event('blur'))
+  inputManager.setSustain('button', false)
+  assert.deepEqual(log.slice(4), ['pedal down', 'pedal up'])
+})
+
+test('Command lets go of the computer keys, whose release a Mac does not report', () => {
+  key('keydown', 'Space')
+  key('keydown', 'KeyZ')
+  inputManager.press('pointer-1', 60)
+  key('keydown', 'MetaLeft', { key: 'Meta', metaKey: true })
+  assert.deepEqual(log, ['on 48', 'on 60', 'off 48'])
+  key('keydown', 'KeyZ', { metaKey: true, repeat: true })
+  assert.deepEqual(inputManager.getPressedNotes(), [60])
+})
+
+test('a key let go of is noticed even if a control keeps the event to itself', () => {
+  const target = win
+  let isCapture: unknown
+  const add = target.addEventListener
+  inputManager.stop()
+  target.addEventListener = function (type: string, ...rest: [never, never]) {
+    if (type === 'keyup') isCapture = rest[1]
+    return add.call(this, type, ...rest)
+  }
+  inputManager.start({ onNoteOn: () => {}, onNoteOff: () => {} })
+  assert.equal(isCapture, true)
+})

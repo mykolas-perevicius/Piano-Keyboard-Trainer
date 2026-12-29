@@ -27,6 +27,10 @@ interface AppState {
   noteOff: (midi: number) => void
   clearActiveNotes: () => void
 
+  // Whether the sustain pedal is down, whatever holds it
+  isSustaining: boolean
+  setSustaining: (isSustaining: boolean) => void
+
   // Settings
   settings: Settings
   updateSettings: (updates: Partial<Settings>) => void
@@ -68,6 +72,10 @@ export const useAppStore = create<AppState>((set, get) => ({
       return { activeNotes: newNotes }
     }),
   clearActiveNotes: () => set({ activeNotes: new Set() }),
+
+  // Sustain pedal
+  isSustaining: false,
+  setSustaining: (isSustaining) => set({ isSustaining }),
 
   // Settings
   settings: initialSettings,

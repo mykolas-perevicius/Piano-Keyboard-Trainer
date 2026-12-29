@@ -18,6 +18,7 @@ export function useKeyboardInput() {
       inputManager.start({
         onNoteOn: playNoteOn,
         onNoteOff: playNoteOff,
+        onSustain: useAppStore.getState().setSustaining,
       })
     }
 

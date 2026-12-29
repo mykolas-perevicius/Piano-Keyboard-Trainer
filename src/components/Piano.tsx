@@ -54,12 +54,12 @@ export function Piano() {
     inputManager.press(pointerSource(event), midi)
   }
 
-  // Slide over the keys to play them all. Not in lessons, where a finger that
-  // rolls onto the next key would count as a wrong note.
+  // Slide over the keys to play them all. Not in lessons and songs, where a finger
+  // that rolls onto the next key would count as a wrong note.
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const source = pointerSource(event)
     const held = inputManager.getNoteOf(source)
-    if (held === null || useAppStore.getState().mode !== 'free-play') return
+    if (held === null || isPractising) return
     const midi = getMidiOf(document.elementFromPoint(event.clientX, event.clientY))
     if (midi !== null && midi !== held) inputManager.press(source, midi)
   }
@@ -108,6 +108,7 @@ export function Piano() {
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerEnd}
             onPointerCancel={handlePointerEnd}
+            onLostPointerCapture={handlePointerEnd} // In case neither of these came
             onContextMenu={(event) => event.preventDefault()} // Also a long press
           >
             {notes.map((midi) => (
