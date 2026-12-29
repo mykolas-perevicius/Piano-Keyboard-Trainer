@@ -10,7 +10,9 @@ export interface InputEvents {
  * Prevents key repeat, ignores modifier keys, and cleans up on blur
  */
 class InputManager {
-  private pressedCodes: Set<string> = new Set()
+  // Held keys and the note each one started. The mapping can change while a key
+  // is down, so the note to release is remembered rather than looked up again.
+  private pressed: Map<string, number> = new Map()
   private events: InputEvents | null = null
   private isListening: boolean = false
 
@@ -29,7 +31,9 @@ class InputManager {
     this.events = events
     this.isListening = true
 
-    window.addEventListener('keydown', this.handleKeyDown)
+    // Capture: claim mapped keys before a focused control (e.g. a select's
+    // type-ahead) reacts to them
+    window.addEventListener('keydown', this.handleKeyDown, true)
     window.addEventListener('keyup', this.handleKeyUp)
     window.addEventListener('blur', this.handleBlur)
     document.addEventListener('visibilitychange', this.handleVisibilityChange)
@@ -44,7 +48,7 @@ class InputManager {
     this.releaseAllNotes()
     this.isListening = false
 
-    window.removeEventListener('keydown', this.handleKeyDown)
+    window.removeEventListener('keydown', this.handleKeyDown, true)
     window.removeEventListener('keyup', this.handleKeyUp)
     window.removeEventListener('blur', this.handleBlur)
     document.removeEventListener('visibilitychange', this.handleVisibilityChange)
@@ -54,31 +58,21 @@ class InputManager {
    * Get currently pressed MIDI notes
    */
   getPressedNotes(): number[] {
-    const notes: number[] = []
-    for (const code of this.pressedCodes) {
-      const midi = keyMapper.getMidiForCode(code)
-      if (midi !== null) notes.push(midi)
-    }
-    return notes
+    return [...new Set(this.pressed.values())]
   }
 
   /**
    * Release all currently pressed notes
    */
   releaseAllNotes(): void {
-    for (const code of this.pressedCodes) {
-      const midi = keyMapper.getMidiForCode(code)
-      if (midi !== null) {
-        this.events?.onNoteOff(midi)
-      }
+    const notes = this.getPressedNotes()
+    this.pressed.clear()
+    for (const midi of notes) {
+      this.events?.onNoteOff(midi)
     }
-    this.pressedCodes.clear()
   }
 
   private _handleKeyDown(event: KeyboardEvent): void {
-    // Ignore if event is repeat (key held down)
-    if (event.repeat) return
-
     // Ignore if modifier keys are held
     if (event.metaKey || event.ctrlKey || event.altKey) return
 
@@ -88,24 +82,26 @@ class InputManager {
     const midi = keyMapper.getMidiForCode(event.code)
     if (midi === null) return
 
-    // Prevent default to avoid browser shortcuts
+    // Prevent default to avoid browser shortcuts, for key repeats too
+    // (Firefox opens quick find on / and ')
     event.preventDefault()
 
-    // Ignore if already pressed (shouldn't happen, but safety check)
-    if (this.pressedCodes.has(event.code)) return
+    // Ignore if event is repeat (key held down) or already pressed
+    if (event.repeat || this.pressed.has(event.code)) return
 
-    this.pressedCodes.add(event.code)
+    this.pressed.set(event.code, midi)
     this.events?.onNoteOn(midi)
   }
 
   private _handleKeyUp(event: KeyboardEvent): void {
-    const midi = keyMapper.getMidiForCode(event.code)
-    if (midi === null) return
-
     // Only release if we tracked this key
-    if (!this.pressedCodes.has(event.code)) return
+    const midi = this.pressed.get(event.code)
+    if (midi === undefined) return
 
-    this.pressedCodes.delete(event.code)
+    this.pressed.delete(event.code)
+
+    // Overlap keys share a note: keep it sounding until the last one is up
+    if (this.getPressedNotes().includes(midi)) return
     this.events?.onNoteOff(midi)
   }
 
@@ -130,7 +126,9 @@ class InputManager {
       tagName === 'input' ||
       tagName === 'textarea' ||
       tagName === 'select' ||
-      (activeElement as HTMLElement).isContentEditable
+      (activeElement as HTMLElement).isContentEditable ||
+      // An open select list, which has its own type-ahead
+      activeElement.closest('[role="listbox"]') !== null
     )
   }
 }
