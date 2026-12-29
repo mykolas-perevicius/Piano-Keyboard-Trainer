@@ -1,4 +1,4 @@
-import { type PointerEvent } from 'react'
+import { useEffect, useRef, type PointerEvent } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { PianoKey } from './PianoKey'
 import { SustainButton } from './SustainButton'
@@ -26,6 +26,13 @@ export function Piano() {
   const settings = useAppStore((s) => s.settings)
   const [ref, width] = useElementWidth<HTMLDivElement>()
   const { view, moveDown, moveUp } = usePianoView(width)
+  const pianoRef = useRef<HTMLDivElement>(null)
+
+  // On a small screen the start button is below the piano
+  const isPractising = useAppStore((s) => s.mode === 'lesson-active')
+  useEffect(() => {
+    if (isPractising) pianoRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [isPractising])
 
   const notes: number[] = []
   for (let midi = view.low; midi <= view.high; midi++) notes.push(midi)
@@ -56,7 +63,7 @@ export function Piano() {
   }
 
   return (
-    <div className="bg-gray-800 p-2 sm:p-4 rounded-lg shadow-xl select-none">
+    <div ref={pianoRef} className="bg-gray-800 p-2 sm:p-4 rounded-lg shadow-xl select-none">
       <div className="flex items-center justify-between gap-2 mb-2">
         <div className="flex items-center gap-1 text-sm text-gray-300">
           <Button

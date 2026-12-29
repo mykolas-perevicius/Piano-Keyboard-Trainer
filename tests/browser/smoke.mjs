@@ -60,6 +60,7 @@ async function steps(page, step, device) {
   // A point near the bottom of a key, clear of the black ones
   const pointOn = async (midi) => {
     const box = await key(midi).boundingBox()
+    assert.ok(box.y >= 0 && box.y + box.height <= page.viewportSize().height + 1, 'the keys are on the screen')
     return { x: box.x + box.width / 2, y: box.y + box.height - 10 }
   }
 
@@ -186,13 +187,14 @@ async function steps(page, step, device) {
     await touch('touchStart', [{ x, y }])
     for (let moved = 20; moved <= 120; moved += 20) await touch('touchMove', [{ x, y: y - moved }])
     await touch('touchEnd')
-    await page.waitForTimeout(300)
+    await page.waitForTimeout(500)
     const after = await page.evaluate(() => window.scrollY)
     await page.evaluate((top) => window.scrollTo(0, top), before)
     return after - before
   }
 
   await step('playing neither scrolls nor zooms the page', async () => {
+    await page.evaluate(() => (document.body.style.paddingBottom = '1000px')) // Room to scroll
     assert.equal(await swipeUp(await pointOn(64)), 0)
     const point = await pointOn(64)
     for (let tap = 0; tap < 4; tap++) {
