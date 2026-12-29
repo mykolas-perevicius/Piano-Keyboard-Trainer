@@ -84,6 +84,8 @@ npm run build
 npm run preview  # Preview the build locally
 ```
 
+The build uses relative paths, so it can be served from any folder. The "Deploy to GitHub Pages" workflow publishes it, only when started by hand from the Actions tab.
+
 ## Keyboard Layout
 
 ```
