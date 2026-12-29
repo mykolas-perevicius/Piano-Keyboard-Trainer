@@ -89,6 +89,7 @@ class InputManager {
   press(source: string, midi: number): void {
     if (!this.isListening) return
 
+    this.release(source) // In case the end of its last press was missed
     this.pressed.set(source, midi)
     // Played again while sustained: end the old note before the new one
     if (this.sustained.delete(midi)) this.events?.onNoteOff(midi)

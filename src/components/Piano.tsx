@@ -87,7 +87,7 @@ export const Piano = memo(function Piano({ className }: PianoProps) {
                 isWrong={wrongNote === midi}
                 showNoteLabel={settings.showNoteLabels}
                 keyLabel={settings.showKeyLabels ? keyMapper.getLabelForMidi(midi) : null}
-                />
+              />
             </div>
           ))}
         </div>

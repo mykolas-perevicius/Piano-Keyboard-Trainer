@@ -234,3 +234,10 @@ test('nothing plays from the piano before the sound is on', () => {
   assert.deepEqual(log, [])
   assert.deepEqual(inputManager.getPressedNotes(), [])
 })
+
+test('a pointer that presses again without letting go leaves no stuck note', () => {
+  inputManager.press('pointer-1', 60)
+  inputManager.press('pointer-1', 62)
+  inputManager.release('pointer-1')
+  assert.deepEqual(log, ['on 60', 'off 60', 'on 62', 'off 62'])
+})

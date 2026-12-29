@@ -57,6 +57,7 @@ export const PianoKey = memo(function PianoKey({
       )}
       type="button"
       data-midi={midi}
+      data-target={isTarget}
       aria-pressed={isActive}
       tabIndex={-1}
       aria-label={noteName}
