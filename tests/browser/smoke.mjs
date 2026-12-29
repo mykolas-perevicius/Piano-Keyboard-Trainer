@@ -293,6 +293,42 @@ async function steps(page, step, device, options, shoot) {
     await unlit(60)
   })
 
+  await step('a part of a song loops, and tells what was missed', async () => {
+    await page.getByRole('switch', { name: 'Loop a part' }).click()
+    await page.locator('#to-bar').click()
+    await page.getByRole('option', { name: '1', exact: true }).click()
+    await page.getByRole('button', { name: 'Play along' }).click()
+    const progress = page.getByTestId('song-progress')
+    for (const [i, midi] of [60, 62, 64, 60].entries()) {
+      await progress.getByText(`${i} / 4`, { exact: true }).waitFor()
+      if (midi === 64) {
+        await hold(65) // Wrong
+        await letGo(65)
+      }
+      await hold(midi)
+      await letGo(midi)
+    }
+    await page.getByText(/^Round 1: \d+%$/).waitFor()
+    assert.match(await page.getByTestId('missed-notes').innerText(), /E4\s+bar 1$/)
+    await progress.getByText('0 / 4', { exact: true }).waitFor()
+    await target(60)
+    await page.getByRole('button', { name: 'Stop', exact: true }).click()
+    await page.getByRole('switch', { name: 'Loop a part' }).click()
+  })
+
+  await step('a song that does not wait ends by itself, with the notes left out', async () => {
+    await page.getByRole('switch', { name: 'Wait for the right key' }).click()
+    await page.getByRole('button', { name: 'Play along' }).click()
+    await target(60)
+    await page.getByText('Frère Jacques: done!').waitFor({ timeout: 20_000 }) // 13 s at 150%
+    await page.getByTestId('missed-notes').getByText('and 20 more').waitFor()
+    await page.getByRole('button', { name: 'Practise bars 1 to 8' }).click()
+    await page.getByText('Frère Jacques, bars 1 to 8').waitFor()
+    await page.getByRole('button', { name: 'Stop', exact: true }).click()
+    await page.getByRole('switch', { name: 'Loop a part', checked: true }).click()
+    await page.getByRole('switch', { name: 'Wait for the right key', checked: false }).click()
+  })
+
   await step('a MIDI keyboard plays, with its pedal, until it is unplugged', async () => {
     const send = (...bytes) => page.evaluate((message) => window.midi.send('keys', ...message), bytes)
     const status = page.getByRole('status', { name: 'MIDI keyboard' })

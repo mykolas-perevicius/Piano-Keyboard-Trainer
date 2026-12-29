@@ -47,6 +47,9 @@ A browser-based piano training application that uses your computer keyboard as a
 - **4 public-domain melodies**: Ode to Joy, Twinkle Twinkle, Frère Jacques and the opening of Für Elise
 - Notes fall onto their keys and wait for the right one, or follow you when you are early
 - Tempo from 50% to 150%, and Listen to hear a song first
+- Loop a part: choose the bars and play them over and over, with a score for each round
+- Turn off Wait for the right key to play with a song that keeps going
+- The notes you missed are listed at the end, with a button to practise just those bars
 - Points for keeping to the beat, one to three stars, and your best score for each song
 
 ### Recordings
@@ -157,7 +160,7 @@ src/
 │   ├── ui/          # Reusable UI components (Button, Select, etc.)
 │   ├── Piano.tsx, PianoKey.tsx, SustainButton.tsx
 │   ├── FallingNotes.tsx
-│   ├── PracticePanel.tsx (LessonPanel.tsx, SongPanel.tsx)
+│   ├── PracticePanel.tsx (LessonPanel.tsx, SongPanel.tsx, PartSelect.tsx, MissedNotes.tsx)
 │   ├── TakesPanel.tsx
 │   ├── KeyboardOverlay.tsx
 │   └── ControlsBar.tsx
@@ -175,6 +178,7 @@ src/
 ├── songs/           # Playing along
 │   ├── songs.ts     # The melodies
 │   ├── playAlong.ts # Waiting, timing and points
+│   ├── songProgress.ts
 │   └── songActions.ts
 ├── recording/       # Takes
 │   ├── take.ts      # Format of links and storage

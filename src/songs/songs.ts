@@ -66,6 +66,25 @@ export function getBarCount(song: Song): number {
   return getBar(song, song.notes[song.notes.length - 1].start)
 }
 
+/** Part of a song: from the first to the last of these bars */
+export interface BarRange {
+  from: number
+  to: number
+}
+
+export function getPartNotes(song: Song, { from, to }: BarRange): SongNote[] {
+  return song.notes.filter(({ start }) => {
+    const bar = getBar(song, start)
+    return bar >= from && bar <= to
+  })
+}
+
+/** The fewest bars that hold all of the given notes, of which there is at least one */
+export function getBarsOf(song: Song, notes: SongNote[]): BarRange {
+  const bars = notes.map(({ start }) => getBar(song, start))
+  return { from: Math.min(...bars), to: Math.max(...bars) }
+}
+
 export const SONGS: Song[] = [
   {
     id: 'ode-to-joy',

@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Play, RotateCcw, Square, Volume2, X } from 'lucide-react'
+import { Play, Repeat, RotateCcw, Square, Volume2, X } from 'lucide-react'
 import { CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import {
   Select,
   SelectContent,
@@ -12,26 +13,37 @@ import {
 } from '@/components/ui/select'
 import { useAppStore } from '@/store/appStore'
 import { useSongStore } from '@/store/songStore'
-import { getSong, SONGS, type SongId } from '@/songs/songs'
+import { getBarCount, getBarsOf, getPartNotes, getSong, SONGS, type BarRange, type SongId } from '@/songs/songs'
 import { getScore, getStars, toTakeNotes } from '@/songs/playAlong'
 import { startSong, stopSong } from '@/songs/songActions'
 import { startReplay, stopReplay } from '@/recording/takeActions'
 import { useTakeStore } from '@/store/takeStore'
 import { keyMapper } from '@/input/KeyMapper'
+import { MissedNotes } from './MissedNotes'
+import { PartSelect } from './PartSelect'
 import { Stars } from './Stars'
 
 const TEMPOS = [0.5, 0.75, 1, 1.25, 1.5]
+const FIRST_PART = { from: 1, to: 2 }
+
+const describePart = ({ from, to }: BarRange) => (from === to ? `bar ${from}` : `bars ${from} to ${to}`)
 
 export function SongPanel() {
   const mode = useAppStore((s) => s.mode)
   const tempo = useSongStore((s) => s.tempo)
   const setTempo = useSongStore((s) => s.setTempo)
+  const waits = useSongStore((s) => s.waits)
+  const setWaits = useSongStore((s) => s.setWaits)
+  const part = useSongStore((s) => s.part)
+  const setPart = useSongStore((s) => s.setPart)
+  const lastRound = useSongStore((s) => s.lastRound)
   const bests = useSongStore((s) => s.bests)
   // Redraws the panel when keyMapper changes, which follows the settings
   useAppStore((s) => s.settings)
 
   const [selected, setSelected] = useState<SongId>('ode-to-joy')
   const song = getSong(selected)
+  const notes = part ? getPartNotes(song, part) : song.notes
   const best = bests[selected]
   const isListening = useTakeStore((s) => s.replay?.id === 'song')
   const isRecording = useTakeStore((s) => s.isRecording)
@@ -40,11 +52,17 @@ export function SongPanel() {
   const handleSelect = (value: string) => {
     if (isListening) stopReplay()
     setSelected(value as SongId)
+    if (part) setPart(FIRST_PART)
+  }
+
+  const handlePartChange = (value: BarRange | null) => {
+    if (isListening) stopReplay()
+    setPart(value)
   }
 
   const handleListen = () => {
     if (isListening) stopReplay()
-    else startReplay({ id: 'song', notes: toTakeNotes(song.notes, song.bpm * tempo) })
+    else startReplay({ id: 'song', notes: toTakeNotes(notes, song.bpm * tempo) })
   }
 
   return (
@@ -52,7 +70,8 @@ export function SongPanel() {
       {!isRunning && (
         <>
           <p className="text-sm text-gray-600">
-            Play each note as it lands on its key. The song waits for you.
+            Play each note as it lands on its key.{' '}
+            {waits ? 'The song waits for you.' : 'The song keeps going, and tells you what you missed.'}
           </p>
           <div className="space-y-2">
             <Label htmlFor="song">Song</Label>
@@ -76,7 +95,20 @@ export function SongPanel() {
         </>
       )}
 
-      {mode === 'song-active' && <p className="font-medium">{song.title}</p>}
+      {mode === 'song-active' && (
+        <p className="font-medium">
+          {song.title}
+          {part && `, ${describePart(part)}`}
+        </p>
+      )}
+      {mode === 'song-active' && lastRound && (
+        <div className="p-3 bg-blue-50 rounded-lg border border-blue-200 text-center space-y-1">
+          <p className="text-sm font-medium text-blue-700">
+            Round {lastRound.number}: {lastRound.score}%
+          </p>
+          <MissedNotes song={song} missed={lastRound.missed} />
+        </div>
+      )}
       {mode === 'song-complete' && <SongResult id={selected} />}
 
       <div className="space-y-2">
@@ -95,7 +127,25 @@ export function SongPanel() {
         </Select>
       </div>
 
-      {mode !== 'song-complete' && !song.notes.every(({ midi }) => keyMapper.isPlayable(midi)) && (
+      {!isRunning && (
+        <>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="song-waits">Wait for the right key</Label>
+            <Switch id="song-waits" checked={waits} onCheckedChange={setWaits} />
+          </div>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="loop-part">Loop a part</Label>
+            <Switch
+              id="loop-part"
+              checked={part !== null}
+              onCheckedChange={(checked) => handlePartChange(checked ? FIRST_PART : null)}
+            />
+          </div>
+          {part && <PartSelect barCount={getBarCount(song)} part={part} onChange={handlePartChange} />}
+        </>
+      )}
+
+      {mode !== 'song-complete' && !notes.every(({ midi }) => keyMapper.isPlayable(midi)) && (
         <p className="text-xs text-amber-700 phone:hidden">
           Some of its notes are not on your keys with this Base. Click them on the piano, or change Base to C3.
         </p>
@@ -131,7 +181,11 @@ export function SongPanel() {
 function SongResult({ id }: { id: SongId }) {
   const run = useSongStore((s) => s.run)
   const best = useSongStore((s) => s.bests[id])
-  const { title, notes } = getSong(id)
+  const setPart = useSongStore((s) => s.setPart)
+  const song = getSong(id)
+  const { title, notes } = song
+  const missed = run.missed.map((index) => notes[index])
+  const bars = missed.length > 0 ? getBarsOf(song, missed) : null
   const score = getScore(run, notes.length)
 
   return (
@@ -149,6 +203,20 @@ function SongResult({ id }: { id: SongId }) {
         Longest run of right notes: {run.bestStreak}
         {best !== undefined && ` • Your best: ${best}%`}
       </p>
+      <MissedNotes song={song} missed={missed} />
+      {bars && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setPart(bars)
+            startSong(id)
+          }}
+        >
+          <Repeat />
+          Practise {describePart(bars)}
+        </Button>
+      )}
     </div>
   )
 }

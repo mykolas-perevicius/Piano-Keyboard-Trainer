@@ -2,17 +2,17 @@ import { useAppStore } from '@/store/appStore'
 import { stopReplay } from '@/recording/takeActions'
 import { useLessonStore } from '@/store/lessonStore'
 import { useSongStore } from '@/store/songStore'
-import { getSong, type SongId } from './songs'
+import type { SongId } from './songs'
 
 /**
- * Start playing along with a song, from its beginning
+ * Start playing along with a song, or with the chosen part of it, from its beginning
  */
 export function startSong(id: SongId): void {
   const { setTargetNote, setMode } = useAppStore.getState()
   stopReplay()
   useLessonStore.getState().endLesson()
   useSongStore.getState().start(id)
-  setTargetNote(getSong(id).notes[0].midi)
+  setTargetNote(useSongStore.getState().notes[0].midi)
   setMode('song-active')
 }
 

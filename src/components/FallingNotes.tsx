@@ -1,8 +1,8 @@
 import { memo, useEffect, useRef } from 'react'
 import { useAppStore } from '@/store/appStore'
 import { useSongStore } from '@/store/songStore'
-import { getSong, type SongId } from '@/songs/songs'
-import { getScore, getStars, type PlayedNote } from '@/songs/playAlong'
+import { getScore, getStars } from '@/songs/playAlong'
+import { tickSong } from '@/songs/songProgress'
 import { isBlackKey, midiToNoteNameOnly } from '@/audio/midi'
 import { getKeyPosition, type PianoView } from '@/lib/pianoLayout'
 import { cn } from '@/lib/utils'
@@ -10,16 +10,16 @@ import { Stars } from './Stars'
 
 const BEAT_HEIGHT = 56 // px
 
-const RESULT_TEXT: Record<PlayedNote['result'], string> = {
+const RESULT_TEXT = {
   'on-time': 'On time!',
   close: 'Close',
   off: 'Off the beat',
   wrong: 'Wrong key',
+  missed: 'Missed one',
   ignored: '',
 }
 
 interface FallingNotesProps {
-  songId: SongId
   view: PianoView
   width: number
 }
@@ -28,9 +28,10 @@ interface FallingNotesProps {
  * The notes of a song falling onto their keys. The bottom edge is where each one
  * is to be played, and where it waits.
  */
-export const FallingNotes = memo(function FallingNotes({ songId, view, width }: FallingNotesProps) {
-  const { notes } = getSong(songId)
+export const FallingNotes = memo(function FallingNotes({ view, width }: FallingNotesProps) {
+  const notes = useSongStore((s) => s.notes)
   const index = useSongStore((s) => s.run.index)
+  const missed = useSongStore((s) => s.run.missed)
   const points = useSongStore((s) => s.run.points)
   const streak = useSongStore((s) => s.run.streak)
   const lastResult = useSongStore((s) => s.lastResult)
@@ -53,17 +54,17 @@ export const FallingNotes = memo(function FallingNotes({ songId, view, width }: 
 
       const skipped = useSongStore.getState().run.clock - clock
       jump = skipped < 0 ? 0 : (jump + skipped) * Math.exp(-12 * seconds)
-      if (useAppStore.getState().mode === 'song-active') useSongStore.getState().tick(seconds)
+      tickSong(seconds)
       clock = useSongStore.getState().run.clock
 
       if (layerRef.current) {
         layerRef.current.style.transform = `translateY(${(clock - jump) * BEAT_HEIGHT}px)`
       }
-      frame = requestAnimationFrame(draw)
+      if (!isComplete) frame = requestAnimationFrame(draw)
     }
     frame = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(frame)
-  }, [songId])
+  }, [notes, isComplete])
 
   return (
     <div
@@ -79,7 +80,8 @@ export const FallingNotes = memo(function FallingNotes({ songId, view, width }: 
               'absolute rounded text-xs font-medium text-gray-900 flex items-end justify-center',
               isBlackKey(note.midi) ? 'bg-indigo-400' : 'bg-sky-300',
               i === index && 'bg-green-400',
-              i < index && 'opacity-30'
+              i < index && 'opacity-30',
+              missed.includes(i) && 'bg-red-400'
             )}
             style={{
               ...getKeyPosition(note.midi, view),

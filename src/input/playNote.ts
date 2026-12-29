@@ -1,8 +1,7 @@
 import { audioEngine } from '@/audio/AudioEngine'
 import { useAppStore } from '@/store/appStore'
 import { useLessonStore } from '@/store/lessonStore'
-import { useSongStore } from '@/store/songStore'
-import { getSong } from '@/songs/songs'
+import { playSongNote } from '@/songs/songProgress'
 import { takeRecorder } from '@/recording/TakeRecorder'
 
 // The player and a replay can hold the same key. It sounds until both let go.
@@ -37,11 +36,7 @@ export function playNoteOn(midi: number, velocity?: number): void {
   takeRecorder.noteOn(midi)
 
   if (mode === 'song-active') {
-    const { songId, play } = useSongStore.getState()
-    const { result, done, run } = play(midi)
-    if (result === 'wrong') flashWrongNote(midi)
-    if (done) setMode('song-complete')
-    setTargetNote(songId ? (getSong(songId).notes[run.index]?.midi ?? null) : null)
+    playSongNote(midi)
     return
   }
 

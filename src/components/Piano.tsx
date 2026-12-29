@@ -31,7 +31,7 @@ export function Piano() {
   const [ref, width] = useElementWidth<HTMLDivElement>()
   const { view, moveDown, moveUp } = usePianoView(width)
   const keysWidth = view.keyWidth * countWhiteKeys(view.low, view.high)
-  const songId = useSongStore((s) => s.songId)
+  const hasSong = useSongStore((s) => s.songId !== null)
   const pianoRef = useRef<HTMLDivElement>(null)
 
   // On a small screen the buttons that start these, also once more, are below the piano
@@ -101,7 +101,7 @@ export function Piano() {
       </div>
 
       <div ref={ref}>
-        {width > 0 && songId && <FallingNotes songId={songId} view={view} width={keysWidth} />}
+        {width > 0 && hasSong && <FallingNotes view={view} width={keysWidth} />}
         {width > 0 && (
           <div
             // touch-none: a finger on the keys neither scrolls nor zooms the page
