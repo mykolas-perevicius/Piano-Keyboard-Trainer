@@ -1,5 +1,7 @@
 # Piano Trainer
 
+**[Play it in your browser](https://mykolas-perevicius.github.io/Piano-Keyboard-Trainer/)**
+
 A browser-based piano training application that uses your computer keyboard as a piano. Practice scales, learn note positions, and improve your musical ear — no MIDI keyboard required, but you can plug one in.
 
 ![Piano Trainer](https://img.shields.io/badge/React-19-blue) ![TypeScript](https://img.shields.io/badge/TypeScript-5.6-blue) ![Tailwind](https://img.shields.io/badge/Tailwind-4.0-blue) ![License](https://img.shields.io/badge/License-MIT-green)
@@ -118,7 +120,7 @@ npm run build
 npm run preview  # Preview the build locally
 ```
 
-The build uses relative paths, so it can be served from any folder. It includes a service worker (`offline/sw.js`), which is not there in development. To see the changes of a new build at once, press Update in the page or close all its tabs. The "Deploy to GitHub Pages" workflow publishes it, only when started by hand from the Actions tab.
+The build uses relative paths, so it can be served from any folder. It includes a service worker (`offline/sw.js`), which is not there in development. To see the changes of a new build at once, press Update in the page or close all its tabs. The "Deploy to GitHub Pages" workflow publishes every change on `main`.
 
 ## Keyboard Layout
 
