@@ -19,11 +19,12 @@ A browser-based piano training application that uses your computer keyboard as a
   - **Octave**: Extends chromatic range for advanced players
 
 ### Interactive Piano Display
-- Visual 3-octave piano (C3 to C6)
+- Up to 3 octaves at a time out of C2 to C9, as many as fit the screen
 - Real-time key highlighting as you play
 - Optional note labels (C, D, E...) and keyboard labels (Q, W, E...)
 - Target note highlighting for guided practice
-- Click keys to play them, also in lessons
+- Click or touch keys to play them, also in lessons
+- Made for phones too: chords with several fingers, sliding over the keys, a sustain button and octave buttons
 - Wrong note feedback with visual indication
 
 ### Scale Practice System
@@ -35,6 +36,17 @@ A browser-based piano training application that uses your computer keyboard as a
 - Streak counter
 - Personal best streak and accuracy saved for each scale and root note
 - Performance rating feedback
+
+### Play Along
+- **4 public-domain melodies**: Ode to Joy, Twinkle Twinkle, Frère Jacques and the opening of Für Elise
+- Notes fall onto their keys and wait for the right one, or follow you when you are early
+- Tempo from 50% to 150%, and Listen to hear a song first
+- Points for keeping to the beat, one to three stars, and your best score for each song
+
+### Recordings
+- Record what you play and play it back with the keys lighting up
+- The last 5 takes are kept in the browser
+- Share a take as a link. The notes are in the link itself, so nothing is uploaded. A take has at most 400 notes and 3 minutes.
 
 ### Audio Engine
 - Web Audio API synthesis with ADSR envelope shaping
@@ -75,7 +87,16 @@ The app will open at `http://localhost:5173`
 npm test       # needs Node.js 22.18+
 ```
 
-The tests use Node's built-in test runner on the TypeScript sources. Those for the lesson flow need `npm install` first and are skipped without it.
+The tests use Node's built-in test runner on the TypeScript sources. Those that need the stores are skipped without `npm install`.
+
+CI also plays the built site in a browser, as a desktop and as a phone. To do the same:
+
+```bash
+npm run build
+npm install --no-save playwright@1
+npx playwright install chromium
+node tests/browser/smoke.mjs
+```
 
 ### Building for Production
 
@@ -125,33 +146,35 @@ src/
 │   └── midi.ts
 ├── components/      # React components
 │   ├── ui/          # Reusable UI components (Button, Select, etc.)
-│   ├── Piano.tsx
-│   ├── PianoKey.tsx
+│   ├── Piano.tsx, PianoKey.tsx, SustainButton.tsx
+│   ├── FallingNotes.tsx
+│   ├── PracticePanel.tsx (LessonPanel.tsx, SongPanel.tsx)
+│   ├── TakesPanel.tsx
 │   ├── KeyboardOverlay.tsx
-│   ├── LessonPanel.tsx
 │   └── ControlsBar.tsx
 ├── hooks/           # Custom React hooks
-│   ├── useKeyboardInput.ts
-│   ├── useLesson.ts
-│   └── useAudio.ts
-├── input/           # Keyboard mapping
+├── input/           # Keyboard mapping, and all key and pointer presses
 │   ├── keymaps.ts
 │   ├── KeyMapper.ts
 │   ├── InputManager.ts
 │   └── playNote.ts
-├── lessons/         # Lesson system
+├── lessons/         # Scale lessons
 │   ├── scales.ts
 │   ├── LessonEngine.ts
 │   └── lessonActions.ts
-├── lib/             # Utilities
-│   ├── storage.ts
-│   ├── personalBests.ts
-│   └── utils.ts
+├── songs/           # Playing along
+│   ├── songs.ts     # The melodies
+│   ├── playAlong.ts # Waiting, timing and points
+│   └── songActions.ts
+├── recording/       # Takes
+│   ├── take.ts      # Format of links and storage
+│   ├── TakeRecorder.ts
+│   ├── replay.ts
+│   └── takeActions.ts
+├── lib/             # Piano layout and saved data
 ├── store/           # Zustand stores
-│   ├── appStore.ts
-│   └── lessonStore.ts
 └── App.tsx
-tests/               # Unit tests (npm test)
+tests/               # Unit tests (npm test), and browser/smoke.mjs
 ```
 
 ## How It Works
