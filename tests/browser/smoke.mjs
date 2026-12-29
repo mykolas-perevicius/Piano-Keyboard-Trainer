@@ -345,4 +345,26 @@ async function steps(page, step, device, options) {
     assert.ok(height >= 140, `a white key is ${height}px high`)
     await page.locator('#base-note').waitFor({ state: 'hidden' }) // Only for a computer keyboard
   })
+
+  if (device !== 'phone') return
+  await step('everything also fits a very narrow phone', async () => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    await page.getByRole('button', { name: 'Record', exact: true }).click()
+    await hold(64)
+    await letGo(64)
+    await page.getByRole('button', { name: 'Stop recording' }).click()
+    await page.getByRole('button', { name: 'Play along' }).click()
+    await target(60)
+    assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= 320, 'the page is too wide')
+    const cutOff = await page.locator('button:visible').evaluateAll((buttons) =>
+      buttons
+        .filter((button) => {
+          const { left, right } = button.getBoundingClientRect()
+          return left < 0 || right > 320.5
+        })
+        .map((button) => button.ariaLabel ?? button.innerText)
+    )
+    assert.deepEqual(cutOff, [])
+    await page.setViewportSize(options.viewport)
+  })
 }
