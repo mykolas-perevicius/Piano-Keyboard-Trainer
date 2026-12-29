@@ -29,10 +29,14 @@ function key(type: 'keydown' | 'keyup', code: string, init: Partial<KeyboardEven
 }
 
 // A focused element, as far as InputManager looks at it
-const focused = (tagName: string, insideListbox = false) => ({
+const focused = (tagName: string, insideListbox = false, tabbable = true) => ({
   tagName,
   isContentEditable: false,
   closest: () => (insideListbox ? {} : null),
+  matches: (selector: string) => {
+    assert.equal(selector, 'button:not([tabindex="-1"])')
+    return tagName === 'BUTTON' && tabbable
+  },
 })
 
 test('press and release', () => {
@@ -111,4 +115,86 @@ test('a note held on two overlap keys sounds until the last one is up', () => {
   assert.deepEqual(inputManager.getPressedNotes(), [57])
   key('keyup', 'Quote')
   assert.deepEqual(log, ['on 57', 'on 57', 'off 57'])
+})
+
+test('Space holds released notes until it is up', () => {
+  assert.equal(key('keydown', 'Space').defaultPrevented, true) // Would scroll the page
+  assert.equal(key('keydown', 'Space', { repeat: true }).defaultPrevented, true)
+  key('keydown', 'KeyZ')
+  key('keyup', 'KeyZ')
+  key('keydown', 'KeyX')
+  key('keyup', 'KeyX')
+  key('keydown', 'KeyC')
+  assert.deepEqual(log, ['on 48', 'on 49', 'on 50'])
+  assert.deepEqual(inputManager.getPressedNotes(), [50])
+
+  key('keyup', 'Space')
+  assert.deepEqual(log.slice(3), ['off 48', 'off 49']) // C is still held
+  key('keyup', 'KeyC')
+  assert.deepEqual(log.slice(5), ['off 50'])
+})
+
+test('Space also holds a note that was already sounding', () => {
+  key('keydown', 'KeyZ')
+  key('keydown', 'Space')
+  key('keyup', 'KeyZ')
+  assert.deepEqual(log, ['on 48'])
+  key('keyup', 'Space')
+  assert.deepEqual(log, ['on 48', 'off 48'])
+})
+
+test('a sustained note played again ends first, and is then held by its key', () => {
+  key('keydown', 'Space')
+  key('keydown', 'Slash')
+  key('keyup', 'Slash')
+  key('keydown', 'Quote') // Same note on an overlap key
+  assert.deepEqual(log, ['on 57', 'off 57', 'on 57'])
+  key('keyup', 'Space')
+  assert.equal(log.length, 3)
+  key('keyup', 'Quote')
+  assert.deepEqual(log.slice(3), ['off 57'])
+})
+
+test('blur and Stop All release sustained notes and the pedal', () => {
+  const clear = [() => win.dispatchEvent(new Event('blur')), () => inputManager.releaseAllNotes()]
+  for (const release of clear) {
+    log = []
+    key('keydown', 'Space')
+    key('keydown', 'KeyZ')
+    key('keyup', 'KeyZ')
+    key('keydown', 'KeyX')
+    release()
+    assert.deepEqual(log, ['on 48', 'on 49', 'off 49', 'off 48'])
+
+    // Space is still down, but has to be pressed again
+    key('keydown', 'Space', { repeat: true })
+    key('keydown', 'KeyC')
+    key('keyup', 'KeyC')
+    key('keyup', 'Space')
+    assert.deepEqual(log.slice(4), ['on 50', 'off 50'])
+  }
+})
+
+test('Space is left to a focused button, a field and shortcuts', () => {
+  const untouched = (init: Partial<KeyboardEvent> = {}) => {
+    assert.equal(key('keydown', 'Space', init).defaultPrevented, false)
+    log = []
+    key('keydown', 'KeyZ')
+    key('keyup', 'KeyZ')
+    assert.deepEqual(log, ['on 48', 'off 48'])
+    assert.equal(key('keyup', 'Space').defaultPrevented, false)
+  }
+  untouched({ ctrlKey: true })
+  doc.activeElement = focused('BUTTON')
+  untouched()
+  doc.activeElement = focused('INPUT')
+  assert.equal(key('keydown', 'Space').defaultPrevented, false)
+})
+
+test('Space sustains after a click on a piano key, which takes the focus', () => {
+  doc.activeElement = focused('BUTTON', false, false)
+  assert.equal(key('keydown', 'Space').defaultPrevented, true)
+  key('keydown', 'KeyZ')
+  key('keyup', 'KeyZ')
+  assert.deepEqual(log, ['on 48'])
 })

@@ -12,6 +12,7 @@ A browser-based piano training application that uses your computer keyboard as a
   - Middle row (A to ;): Middle octave
   - Top row (Q to P): Highest octave
 - **Overlap zones**: `[`, `]`, `\`, and `'` provide ergonomic alternate fingerings
+- **Sustain**: hold Space to keep notes sounding after you let go of their keys
 - **Programmable number row** with three modes:
   - **Pentatonic**: Always sounds good — great for improvisation
   - **Major Scale**: Full diatonic scale for melodic practice

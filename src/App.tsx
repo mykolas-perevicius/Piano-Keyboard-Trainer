@@ -81,7 +81,7 @@ function App() {
         {/* Footer */}
         <footer className="text-center text-sm text-gray-500 pt-4">
           <p>
-            Use your keyboard: Z-/ (low), A-; (mid), Q-P (high) • Number row plays scales • [ ] \ ' are overlap zones
+            Use your keyboard: Z-/ (low), A-; (mid), Q-P (high) • Number row plays scales • Hold Space to sustain • [ ] \ ' are overlap zones
           </p>
         </footer>
       </div>
