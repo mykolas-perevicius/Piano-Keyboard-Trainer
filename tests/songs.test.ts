@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { midiToNoteName } from '../src/audio/midi'
+import { keyMapper } from '../src/input/KeyMapper'
+import { getNoteRange, getPianoView } from '../src/lib/pianoLayout'
+import { getSong, parseMelody, SONGS } from '../src/songs/songs'
+
+test('a melody is read with lengths, sharps, rests and bar lines', () => {
+  assert.deepEqual(parseMelody(' C4 D#4:.5 | -:1.5 G3:2 '), [
+    { midi: 60, start: 0, beats: 1 },
+    { midi: 63, start: 1, beats: 0.5 },
+    { midi: 55, start: 3, beats: 2 },
+  ])
+})
+
+test('a typo in a melody is an error, not a missing note', () => {
+  for (const text of ['H4', 'C', 'C4:', 'C4:0', 'c4', '-4']) {
+    assert.throws(() => parseMelody(text), /Not a note/, text)
+  }
+})
+
+test('every song fills whole bars', () => {
+  const bars = { 'ode-to-joy': [16, 4], twinkle: [12, 4], 'frere-jacques': [8, 4] } as const
+  for (const [id, [count, beats]] of Object.entries(bars)) {
+    const last = getSong(id as keyof typeof bars).notes.at(-1)!
+    assert.equal(last.start + last.beats, count * beats, id)
+  }
+  // Für Elise: an upbeat of one eighth note, then 7 bars of three and the last A
+  const last = getSong('fur-elise').notes.at(-1)!
+  assert.equal(last.start, 1 + 7 * 3)
+})
+
+test('the melodies start as they should', () => {
+  const start = (id: Parameters<typeof getSong>[0]) =>
+    getSong(id).notes.slice(0, 9).map(({ midi }) => midiToNoteName(midi)).join(' ')
+  assert.equal(start('ode-to-joy'), 'E4 E4 F4 G4 G4 F4 E4 D4 C4')
+  assert.equal(start('twinkle'), 'C4 C4 G4 G4 A4 A4 G4 F4 F4')
+  assert.equal(start('frere-jacques'), 'C4 D4 E4 C4 C4 D4 E4 C4 E4')
+  assert.equal(start('fur-elise'), 'E5 D#5 E5 D#5 E5 B4 D5 C5 A4')
+})
+
+test('every song is playable on the default keys and fits a phone at once', () => {
+  keyMapper.setBaseMidi(48)
+  for (const { id, notes } of SONGS) {
+    const midis = notes.map(({ midi }) => midi)
+    assert.ok(midis.every((midi) => keyMapper.isPlayable(midi)), id)
+    const range = getNoteRange(midis)!
+    for (const width of [344, 358]) { // 360 and 390 px wide phones
+      const view = getPianoView({ width, baseMidi: 48, octaveShift: 0, range })
+      assert.ok(view.low <= range.low && view.high >= range.high, `${id} on ${width}px`)
+    }
+  }
+})
