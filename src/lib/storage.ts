@@ -1,6 +1,7 @@
 const STORAGE_KEY = 'piano-trainer-settings-v1'
 
 import type { NumberRowMode } from '@/input/keymaps'
+import { LESSON_MODE_OPTIONS, type LessonMode } from '@/lessons/LessonEngine'
 
 export interface StoredSettings {
   anchorMidi: number
@@ -9,6 +10,7 @@ export interface StoredSettings {
   showNoteLabels: boolean
   showKeyLabels: boolean
   advanceOnWrong: boolean
+  lessonMode: LessonMode
   numberRowMode: NumberRowMode
 }
 
@@ -19,6 +21,7 @@ const defaultSettings: StoredSettings = {
   showNoteLabels: true,
   showKeyLabels: true,
   advanceOnWrong: false,
+  lessonMode: 'ascending',
   numberRowMode: 'pentatonic', // Fun default - always sounds good!
 }
 
@@ -29,6 +32,7 @@ const isValid: { [K in keyof StoredSettings]: (value: unknown) => boolean } = {
   showNoteLabels: (v) => typeof v === 'boolean',
   showKeyLabels: (v) => typeof v === 'boolean',
   advanceOnWrong: (v) => typeof v === 'boolean',
+  lessonMode: (v) => LESSON_MODE_OPTIONS.some((option) => option.value === v),
   numberRowMode: (v) => v === 'octave' || v === 'major' || v === 'pentatonic',
 }
 

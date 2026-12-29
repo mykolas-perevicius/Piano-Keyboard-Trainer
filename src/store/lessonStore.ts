@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { scoreNote, type LessonStats, type NoteResult } from '@/lessons/LessonEngine'
+import { scoreNote, type LessonMode, type LessonStats, type NoteResult } from '@/lessons/LessonEngine'
 import type { ScaleId } from '@/lessons/scales'
 
 export interface LessonEvent {
@@ -13,6 +13,7 @@ interface LessonState {
   // Current lesson configuration
   scaleId: ScaleId | null
   rootMidi: number
+  mode: LessonMode
   sequence: number[]
   currentIndex: number
 
@@ -21,7 +22,7 @@ interface LessonState {
   events: LessonEvent[]
 
   // Actions
-  startLesson: (scaleId: ScaleId, rootMidi: number, sequence: number[]) => void
+  startLesson: (scaleId: ScaleId, rootMidi: number, mode: LessonMode, sequence: number[]) => void
   submitNote: (midi: number, advanceOnWrong?: boolean) => NoteResult
   endLesson: () => void
   resetStats: () => void
@@ -37,15 +38,17 @@ const initialStats: LessonStats = {
 export const useLessonStore = create<LessonState>((set, get) => ({
   scaleId: null,
   rootMidi: 60,
+  mode: 'ascending',
   sequence: [],
   currentIndex: 0,
   stats: { ...initialStats },
   events: [],
 
-  startLesson: (scaleId, rootMidi, sequence) =>
+  startLesson: (scaleId, rootMidi, mode, sequence) =>
     set({
       scaleId,
       rootMidi,
+      mode,
       sequence,
       currentIndex: 0,
       stats: { ...initialStats },

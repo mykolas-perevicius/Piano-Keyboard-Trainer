@@ -30,7 +30,7 @@ beforeEach(() => {
   const { app, lesson } = setup()
   app.getState().clearActiveNotes()
   app.getState().updateSettings({ advanceOnWrong: false })
-  lesson.getState().startLesson('major', 60, [60, 62])
+  lesson.getState().startLesson('major', 60, 'ascending', [60, 62])
   app.getState().setTargetNote(60)
   app.getState().setMode('lesson-active')
 })

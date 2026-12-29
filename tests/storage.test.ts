@@ -23,6 +23,7 @@ const defaults: StoredSettings = {
   showNoteLabels: true,
   showKeyLabels: true,
   advanceOnWrong: false,
+  lessonMode: 'ascending',
   numberRowMode: 'pentatonic',
 }
 
@@ -38,6 +39,7 @@ test('saved settings come back', () => {
     showNoteLabels: false,
     showKeyLabels: false,
     advanceOnWrong: true,
+    lessonMode: 'random',
     numberRowMode: 'octave',
   }
   saveSettings(settings)
@@ -52,7 +54,7 @@ test('missing fields fall back to the defaults', () => {
 test('unusable fields fall back to the defaults, the rest is kept', () => {
   items.set(
     KEY,
-    JSON.stringify({ anchorMidi: '60', volume: null, waveform: 'noise', numberRowMode: 'dorian', showKeyLabels: false })
+    JSON.stringify({ anchorMidi: '60', volume: null, waveform: 'noise', numberRowMode: 'dorian', lessonMode: 'sideways', showKeyLabels: false })
   )
   assert.deepEqual(loadSettings(), { ...defaults, showKeyLabels: false })
 })

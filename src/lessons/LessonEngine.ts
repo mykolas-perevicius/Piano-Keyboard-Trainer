@@ -2,6 +2,13 @@ import { getScaleNotes, type ScaleId } from './scales'
 
 export type LessonMode = 'ascending' | 'descending' | 'both' | 'random'
 
+export const LESSON_MODE_OPTIONS: { value: LessonMode; label: string }[] = [
+  { value: 'ascending', label: 'Up' },
+  { value: 'descending', label: 'Down' },
+  { value: 'both', label: 'Up and down' },
+  { value: 'random', label: 'Random' },
+]
+
 export interface LessonConfig {
   scaleId: ScaleId
   rootMidi: number

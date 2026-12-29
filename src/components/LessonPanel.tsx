@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import {
   Select,
   SelectContent,
@@ -13,6 +14,7 @@ import { useLesson } from '@/hooks/useLesson'
 import { keyMapper } from '@/input/KeyMapper'
 import { useAppStore } from '@/store/appStore'
 import { SCALE_LIST, ROOT_NOTE_OPTIONS, type ScaleId } from '@/lessons/scales'
+import { LESSON_MODE_OPTIONS, type LessonMode } from '@/lessons/LessonEngine'
 import { midiToNoteName } from '@/audio/midi'
 import { Play, RotateCcw, X } from 'lucide-react'
 import { StatsPanel } from './StatsPanel'
@@ -28,14 +30,15 @@ export function LessonPanel() {
     restartLesson,
   } = useLesson()
 
-  // Redraw when the settings, and with them keyMapper, change
-  useAppStore((s) => s.settings)
+  // Also redraws the panel when keyMapper changes, which follows the settings
+  const settings = useAppStore((s) => s.settings)
+  const updateSettings = useAppStore((s) => s.updateSettings)
 
   const [selectedScale, setSelectedScale] = useState<ScaleId>('major')
   const [selectedRoot, setSelectedRoot] = useState<number>(60)
 
   const handleStart = () => {
-    startLesson({ scaleId: selectedScale, rootMidi: selectedRoot })
+    startLesson({ scaleId: selectedScale, rootMidi: selectedRoot, mode: settings.lessonMode })
   }
 
   return (
@@ -84,6 +87,36 @@ export function LessonPanel() {
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+
+            {/* Mode Selection */}
+            <div className="space-y-2">
+              <Label htmlFor="lesson-mode">Direction</Label>
+              <Select
+                value={settings.lessonMode}
+                onValueChange={(v) => updateSettings({ lessonMode: v as LessonMode })}
+              >
+                <SelectTrigger id="lesson-mode">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {LESSON_MODE_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Wrong Note Behaviour */}
+            <div className="flex items-center justify-between">
+              <Label htmlFor="advance-on-wrong">Move on after a wrong note</Label>
+              <Switch
+                id="advance-on-wrong"
+                checked={settings.advanceOnWrong}
+                onCheckedChange={(checked) => updateSettings({ advanceOnWrong: checked })}
+              />
             </div>
 
             {/* Start Button */}
