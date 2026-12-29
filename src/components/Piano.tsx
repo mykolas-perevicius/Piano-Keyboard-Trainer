@@ -6,6 +6,7 @@ import { FallingNotes } from './FallingNotes'
 import { Button } from '@/components/ui/button'
 import { useAppStore, useActiveNotes, useTargetNote, useWrongNote } from '@/store/appStore'
 import { useSongStore } from '@/store/songStore'
+import { useTakeStore } from '@/store/takeStore'
 import { useElementWidth } from '@/hooks/useElementWidth'
 import { usePianoView } from '@/hooks/usePianoView'
 import { countWhiteKeys, midiToNoteName } from '@/audio/midi'
@@ -32,11 +33,12 @@ export function Piano() {
   const songId = useSongStore((s) => s.songId)
   const pianoRef = useRef<HTMLDivElement>(null)
 
-  // On a small screen the start button is below the piano
+  // On a small screen the buttons that start these are below the piano
   const isPractising = useAppStore((s) => s.mode === 'lesson-active' || s.mode === 'song-active')
+  const isRecordingOrReplaying = useTakeStore((s) => s.isRecording || s.replay !== null)
   useEffect(() => {
-    if (isPractising) pianoRef.current?.scrollIntoView({ block: 'nearest' })
-  }, [isPractising])
+    if (isPractising || isRecordingOrReplaying) pianoRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [isPractising, isRecordingOrReplaying])
 
   const notes: number[] = []
   for (let midi = view.low; midi <= view.high; midi++) notes.push(midi)

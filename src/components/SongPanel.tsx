@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Play, RotateCcw, X } from 'lucide-react'
+import { Play, RotateCcw, Square, Volume2, X } from 'lucide-react'
 import { CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -13,8 +13,10 @@ import {
 import { useAppStore } from '@/store/appStore'
 import { useSongStore } from '@/store/songStore'
 import { getSong, SONGS, type SongId } from '@/songs/songs'
-import { getScore, getStars } from '@/songs/playAlong'
+import { getScore, getStars, toTakeNotes } from '@/songs/playAlong'
 import { startSong, stopSong } from '@/songs/songActions'
+import { startReplay, stopReplay } from '@/recording/takeActions'
+import { useTakeStore } from '@/store/takeStore'
 import { keyMapper } from '@/input/KeyMapper'
 import { Stars } from './Stars'
 
@@ -31,7 +33,19 @@ export function SongPanel() {
   const [selected, setSelected] = useState<SongId>('ode-to-joy')
   const song = getSong(selected)
   const best = bests[selected]
+  const isListening = useTakeStore((s) => s.replay?.id === 'song')
+  const isRecording = useTakeStore((s) => s.isRecording)
   const isRunning = mode === 'song-active' || mode === 'song-complete'
+
+  const handleSelect = (value: string) => {
+    if (isListening) stopReplay()
+    setSelected(value as SongId)
+  }
+
+  const handleListen = () => {
+    if (isListening) stopReplay()
+    else startReplay({ id: 'song', notes: toTakeNotes(song.notes, song.bpm * tempo) })
+  }
 
   return (
     <CardContent className="space-y-4">
@@ -42,7 +56,7 @@ export function SongPanel() {
           </p>
           <div className="space-y-2">
             <Label htmlFor="song">Song</Label>
-            <Select value={selected} onValueChange={(v) => setSelected(v as SongId)}>
+            <Select value={selected} onValueChange={handleSelect}>
               <SelectTrigger id="song">
                 <SelectValue />
               </SelectTrigger>
@@ -99,10 +113,16 @@ export function SongPanel() {
           </Button>
         </div>
       ) : (
-        <Button onClick={() => startSong(selected)} className="w-full gap-2">
-          <Play className="w-4 h-4" />
-          Play along
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={handleListen} disabled={isRecording}>
+            {isListening ? <Square className="fill-current" /> : <Volume2 />}
+            {isListening ? 'Stop' : 'Listen'}
+          </Button>
+          <Button onClick={() => startSong(selected)} className="flex-1 gap-2">
+            <Play className="w-4 h-4" />
+            Play along
+          </Button>
+        </div>
       )}
     </CardContent>
   )

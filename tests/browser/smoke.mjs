@@ -36,7 +36,8 @@ for (const [device, options] of Object.entries(DEVICES)) {
       problems.push(`${device}: ${name}: ${error.message.split('\n').slice(0, 4).join(' ')}`)
     }
   }
-  await steps(page, step, device)
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await steps(page, step, device, options)
   await context.close()
 }
 
@@ -49,7 +50,7 @@ if (problems.length) {
 }
 console.log('Browser check passed.')
 
-async function steps(page, step, device) {
+async function steps(page, step, device, options) {
   const isDesktop = device === 'desktop'
   const key = (midi) => page.locator(`[data-midi="${midi}"]`)
   const lit = (midi) => page.locator(`[data-midi="${midi}"][aria-pressed="true"]`).waitFor()
@@ -158,6 +159,71 @@ async function steps(page, step, device) {
     await page.getByText(/Your best: \d+%/).waitFor()
   })
 
+  let link = null
+  await step('a recording is kept, plays back on the keys and gives a link', async () => {
+    await page.getByRole('button', { name: 'Record', exact: true }).click()
+    if (isDesktop) {
+      // Space is the pedal here, and does not press the button that was just clicked
+      await page.keyboard.press('Space')
+    }
+    for (const midi of [60, 64, 62]) {
+      await hold(midi)
+      await page.waitForTimeout(400)
+      await letGo(midi)
+    }
+    await page.getByRole('button', { name: 'Stop recording' }).click()
+    await page.getByText(/^3 notes, 0:0\d$/).waitFor()
+    await page.getByRole('button', { name: 'Play take 1' }).click()
+    for (const midi of [60, 64, 62]) await lit(midi)
+    await page.getByRole('button', { name: 'Play take 1' }).waitFor() // Ended
+    await unlit(62)
+
+    await page.getByRole('button', { name: 'Share' }).click()
+    await page.getByText('Link copied').waitFor()
+    link = await page.evaluate(() => navigator.clipboard.readText())
+    assert.match(link, /#take=[\w-]{16}$/) // 13 bytes for 3 notes
+  })
+
+  await step('a shared link plays for someone else', async () => {
+    assert.ok(link, 'there is a link')
+    const context = await browser.newContext(options)
+    context.setDefaultTimeout(5000)
+    const visitor = await context.newPage()
+    visitor.on('pageerror', (error) => problems.push(`${device}: shared link: ${error.message}`))
+    await visitor.goto(link)
+    await visitor.getByText('Someone sent you a recording').waitFor()
+    await visitor.getByRole('button', { name: 'Enable Sound' }).click()
+    await visitor.getByText('Shared with you: 3 notes').waitFor()
+    await visitor.getByRole('button', { name: 'Play shared recording' }).click()
+    for (const midi of [60, 64]) {
+      await visitor.locator(`[data-midi="${midi}"][aria-pressed="true"]`).waitFor()
+    }
+    await visitor.getByRole('button', { name: 'Keep' }).click()
+    await visitor.getByRole('button', { name: 'Play take 1' }).waitFor()
+    assert.equal(new URL(visitor.url()).hash, '')
+
+    // A broken link says so and leaves the rest alone
+    await visitor.evaluate(() => (window.location.hash = '#take=AQA8<b>'))
+    await visitor.getByText("can't be read").waitFor()
+    await visitor.reload()
+    await visitor.getByRole('button', { name: 'Enable Sound' }).click()
+    await visitor.getByRole('button', { name: 'Play take 1' }).waitFor()
+    await context.close()
+  })
+
+  await step('a take can be deleted', async () => {
+    await page.getByRole('button', { name: 'Delete take 1' }).click()
+    await page.getByRole('button', { name: 'Delete take 1' }).click()
+    await page.getByRole('button', { name: 'Play take 1' }).waitFor({ state: 'detached' })
+  })
+
+  await step('a song can be listened to first', async () => {
+    await page.getByRole('button', { name: 'Listen' }).click()
+    await lit(60)
+    await page.getByRole('button', { name: 'Stop', exact: true }).click()
+    await unlit(60)
+  })
+
   if (isDesktop) {
     await step('Space sustains, also right after a click on a button', async () => {
       await page.getByRole('button', { name: 'Stop All' }).click()
@@ -196,7 +262,11 @@ async function steps(page, step, device) {
     return
   }
 
+  // The steps before may have scrolled down to a button below the piano
+  const showPiano = () => page.evaluate(() => window.scrollTo(0, 0))
+
   await step('several fingers play a chord', async () => {
+    await showPiano()
     const points = await Promise.all([60, 64, 67].map(pointOn))
     await touch('touchStart', points)
     for (const midi of [60, 64, 67]) await lit(midi)

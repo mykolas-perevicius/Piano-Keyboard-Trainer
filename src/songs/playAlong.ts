@@ -1,3 +1,4 @@
+import type { TakeNote } from '@/recording/take'
 import type { SongNote } from './songs'
 
 /**
@@ -100,6 +101,16 @@ export function playRunNote(
       bestStreak: Math.max(run.bestStreak, streak),
     },
   }
+}
+
+/** The song as a take, to listen to. A gap keeps repeated notes apart. */
+export function toTakeNotes(notes: SongNote[], bpm: number): TakeNote[] {
+  const beat = 60000 / bpm
+  return notes.map(({ midi, start, beats }) => ({
+    midi,
+    start: start * beat,
+    duration: beats * beat * 0.9,
+  }))
 }
 
 /** Points as a percentage of the most there were to get */

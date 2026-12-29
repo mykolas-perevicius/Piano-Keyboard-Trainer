@@ -1,4 +1,5 @@
 import { useAppStore } from '@/store/appStore'
+import { stopReplay } from '@/recording/takeActions'
 import { useLessonStore } from '@/store/lessonStore'
 import { useSongStore } from '@/store/songStore'
 import { generateSequence, type LessonConfig } from './LessonEngine'
@@ -11,6 +12,7 @@ export function startLesson(config: Omit<LessonConfig, 'repeatCount'>): void {
   const { scaleId, rootMidi, mode } = config
   const sequence = generateSequence({ ...config, repeatCount: 1 })
 
+  stopReplay()
   useSongStore.getState().end()
   useLessonStore.getState().startLesson(scaleId, rootMidi, mode, sequence)
   setTargetNote(sequence[0] ?? null)

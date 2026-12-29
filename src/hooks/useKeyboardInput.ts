@@ -3,6 +3,7 @@ import { inputManager } from '@/input/InputManager'
 import { playNoteOff, playNoteOn } from '@/input/playNote'
 import { audioEngine } from '@/audio/AudioEngine'
 import { useAppStore } from '@/store/appStore'
+import { stopReplay } from '@/recording/takeActions'
 
 /**
  * Hook that sets up keyboard input handling
@@ -27,6 +28,7 @@ export function useKeyboardInput() {
 
   // Panic function to stop all notes
   const panic = useCallback(() => {
+    stopReplay()
     inputManager.releaseAllNotes()
     audioEngine.panic()
     useAppStore.getState().clearActiveNotes()

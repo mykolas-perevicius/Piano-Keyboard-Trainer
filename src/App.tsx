@@ -4,7 +4,9 @@ import { Piano } from '@/components/Piano'
 import { EnableAudioButton } from '@/components/EnableAudioButton'
 import { ControlsBar } from '@/components/ControlsBar'
 import { PracticePanel } from '@/components/PracticePanel'
+import { TakesPanel } from '@/components/TakesPanel'
 import { KeyboardOverlay } from '@/components/KeyboardOverlay'
+import { useSharedTake } from '@/hooks/useSharedTake'
 import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Keyboard } from 'lucide-react'
@@ -14,6 +16,7 @@ function App() {
   const mode = useAppStore((s) => s.mode)
   const settings = useAppStore((s) => s.settings)
   const { panic } = useKeyboardInput()
+  useSharedTake()
   const [showKeyboardHelp, setShowKeyboardHelp] = useState(false)
 
   // Sync keyMapper with settings
@@ -60,6 +63,8 @@ function App() {
           <div className="flex-1 w-full min-w-0 space-y-4">
             {/* Piano */}
             <Piano />
+
+            <TakesPanel />
 
             {/* Keyboard Overlay */}
             {showKeyboardHelp && (

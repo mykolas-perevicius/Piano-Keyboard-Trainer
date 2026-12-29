@@ -1,4 +1,5 @@
 import { useAppStore } from '@/store/appStore'
+import { stopReplay } from '@/recording/takeActions'
 import { useLessonStore } from '@/store/lessonStore'
 import { useSongStore } from '@/store/songStore'
 import { getSong, type SongId } from './songs'
@@ -8,6 +9,7 @@ import { getSong, type SongId } from './songs'
  */
 export function startSong(id: SongId): void {
   const { setTargetNote, setMode } = useAppStore.getState()
+  stopReplay()
   useLessonStore.getState().endLesson()
   useSongStore.getState().start(id)
   setTargetNote(getSong(id).notes[0].midi)
