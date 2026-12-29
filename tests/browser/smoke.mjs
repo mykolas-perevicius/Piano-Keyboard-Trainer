@@ -471,7 +471,7 @@ async function steps(page, step, device, options) {
       await focused('Piano')
       await page.keyboard.press('Enter')
       await page.locator('#waveform').getByText('Piano').waitFor()
-      assert.equal(await page.evaluate(() => document.activeElement.id), 'waveform')
+      await page.locator('#waveform:focus').waitFor()
       await page.evaluate(() => document.activeElement.blur())
     })
 
