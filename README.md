@@ -22,6 +22,7 @@ A browser-based piano training application that uses your computer keyboard as a
 - Real-time key highlighting as you play
 - Optional note labels (C, D, E...) and keyboard labels (Q, W, E...)
 - Target note highlighting for guided practice
+- Click keys to play them, also in lessons
 - Wrong note feedback with visual indication
 
 ### Scale Practice System
@@ -63,6 +64,14 @@ npm run dev
 ```
 
 The app will open at `http://localhost:5173`
+
+### Tests
+
+```bash
+npm test       # needs Node.js 22.18+
+```
+
+The tests use Node's built-in test runner on the TypeScript sources. Those for the lesson flow need `npm install` first and are skipped without it.
 
 ### Building for Production
 
@@ -122,7 +131,8 @@ src/
 ├── input/           # Keyboard mapping
 │   ├── keymaps.ts
 │   ├── KeyMapper.ts
-│   └── InputManager.ts
+│   ├── InputManager.ts
+│   └── playNote.ts
 ├── lessons/         # Lesson system
 │   ├── scales.ts
 │   └── LessonEngine.ts
@@ -133,6 +143,7 @@ src/
 │   ├── appStore.ts
 │   └── lessonStore.ts
 └── App.tsx
+tests/               # Unit tests (npm test)
 ```
 
 ## How It Works
