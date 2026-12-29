@@ -52,13 +52,15 @@ export function ControlsBar({ onPanic }: ControlsBarProps) {
 
   const handleBaseNoteChange = (value: string) => {
     const anchorMidi = parseInt(value, 10)
+    // Before the settings, so that the key labels redraw with the new mapping
+    keyMapper.setBaseMidi(anchorMidi)
     updateSettings({ anchorMidi })
   }
 
   const handleNumberRowModeChange = (value: string) => {
     const numberRowMode = value as NumberRowMode
-    updateSettings({ numberRowMode })
     keyMapper.setNumberRowMode(numberRowMode)
+    updateSettings({ numberRowMode })
   }
 
   return (

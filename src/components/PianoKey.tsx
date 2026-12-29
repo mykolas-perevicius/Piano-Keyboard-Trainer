@@ -1,7 +1,6 @@
 import { memo } from 'react'
 import { cn } from '@/lib/utils'
 import { midiToNoteName, isBlackKey } from '@/audio/midi'
-import { keyMapper } from '@/input/KeyMapper'
 
 interface PianoKeyProps {
   midi: number
@@ -9,7 +8,7 @@ interface PianoKeyProps {
   isTarget: boolean
   isWrong: boolean
   showNoteLabel: boolean
-  showKeyLabel: boolean
+  keyLabel: string | null
   onClick?: () => void
 }
 
@@ -19,12 +18,11 @@ export const PianoKey = memo(function PianoKey({
   isTarget,
   isWrong,
   showNoteLabel,
-  showKeyLabel,
+  keyLabel,
   onClick,
 }: PianoKeyProps) {
   const isBlack = isBlackKey(midi)
   const noteName = midiToNoteName(midi)
-  const keyLabel = keyMapper.getLabelForMidi(midi)
 
   // Base styles for white and black keys
   const baseStyles = isBlack
@@ -63,7 +61,7 @@ export const PianoKey = memo(function PianoKey({
       tabIndex={-1}
       aria-label={noteName}
     >
-      {showKeyLabel && keyLabel && (
+      {keyLabel && (
         <span
           className={cn(
             'text-xs font-mono mb-1',

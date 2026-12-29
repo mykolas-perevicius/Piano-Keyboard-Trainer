@@ -28,7 +28,7 @@ export function EnableAudioButton() {
           Click to enable audio. Then use your keyboard to play:
         </p>
         <p className="mt-2 font-mono text-xs bg-gray-100 p-2 rounded">
-          A S D F G H J K → C D E F G A B C
+          Z X C V B N M , . / → C C# D D# E F F# G G# A
         </p>
       </div>
     </div>

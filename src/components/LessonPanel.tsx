@@ -10,6 +10,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useLesson } from '@/hooks/useLesson'
+import { keyMapper } from '@/input/KeyMapper'
+import { useAppStore } from '@/store/appStore'
 import { SCALE_LIST, ROOT_NOTE_OPTIONS, type ScaleId } from '@/lessons/scales'
 import { midiToNoteName } from '@/audio/midi'
 import { Play, RotateCcw, X } from 'lucide-react'
@@ -25,6 +27,9 @@ export function LessonPanel() {
     stopLesson,
     restartLesson,
   } = useLesson()
+
+  // Redraw when the settings, and with them keyMapper, change
+  useAppStore((s) => s.settings)
 
   const [selectedScale, setSelectedScale] = useState<ScaleId>('major')
   const [selectedRoot, setSelectedRoot] = useState<number>(60)
@@ -98,6 +103,11 @@ export function LessonPanel() {
                   <p className="text-4xl font-bold text-green-600">
                     {midiToNoteName(targetNote)}
                   </p>
+                  {!keyMapper.isPlayable(targetNote) && (
+                    <p className="text-xs text-green-700 mt-2">
+                      Not on your keys with this Base. Click it on the piano, or change Base.
+                    </p>
+                  )}
                 </div>
               )}
 

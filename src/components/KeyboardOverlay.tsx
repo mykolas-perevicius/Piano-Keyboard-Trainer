@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import { cn } from '@/lib/utils'
 import { keyMapper } from '@/input/KeyMapper'
+import { useAppStore } from '@/store/appStore'
 import { midiToNoteNameOnly, isBlackKey } from '@/audio/midi'
 import { codeToLabel, TOP_ROW, MIDDLE_ROW, BOTTOM_ROW, TOP_SPILLOVER, MIDDLE_SPILLOVER } from '@/input/keymaps'
 
@@ -24,6 +25,9 @@ const ROW_LABELS = ['High', 'Mid', 'Low']
 export const KeyboardOverlay = memo(function KeyboardOverlay({
   className,
 }: KeyboardOverlayProps) {
+  // Redraw when the base note, and with it keyMapper, changes
+  useAppStore((s) => s.settings.anchorMidi)
+
   return (
     <div className={cn('space-y-1', className)}>
       {KEYBOARD_ROWS.map((row, rowIndex) => (
