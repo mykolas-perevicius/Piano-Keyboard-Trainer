@@ -14,6 +14,7 @@ interface SongState {
   songId: SongId | null
   tempo: number // 1 is full tempo
   run: PlayAlongRun
+  attempt: number // Counts the songs started
   lastResult: PlayedNote['result'] | null
   bests: SongBests
 
@@ -28,12 +29,14 @@ export const useSongStore = create<SongState>((set, get) => ({
   songId: null,
   tempo: 1,
   run: startRun(),
+  attempt: 0,
   lastResult: null,
   bests: loadSongBests(),
 
   setTempo: (tempo) => set({ tempo }),
 
-  start: (songId) => set({ songId, run: startRun(), lastResult: null }),
+  start: (songId) =>
+    set({ songId, run: startRun(), attempt: get().attempt + 1, lastResult: null }),
 
   tick: (seconds) => {
     const { songId, tempo, run } = get()

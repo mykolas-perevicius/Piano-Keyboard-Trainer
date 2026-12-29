@@ -5,6 +5,7 @@ import { SustainButton } from './SustainButton'
 import { FallingNotes } from './FallingNotes'
 import { Button } from '@/components/ui/button'
 import { useAppStore, useActiveNotes, useTargetNote, useWrongNote } from '@/store/appStore'
+import { useLessonStore } from '@/store/lessonStore'
 import { useSongStore } from '@/store/songStore'
 import { useTakeStore } from '@/store/takeStore'
 import { useElementWidth } from '@/hooks/useElementWidth'
@@ -33,12 +34,14 @@ export function Piano() {
   const songId = useSongStore((s) => s.songId)
   const pianoRef = useRef<HTMLDivElement>(null)
 
-  // On a small screen the buttons that start these are below the piano
+  // On a small screen the buttons that start these, also once more, are below the piano
   const isPractising = useAppStore((s) => s.mode === 'lesson-active' || s.mode === 'song-active')
+  const sequence = useLessonStore((s) => s.sequence)
+  const attempt = useSongStore((s) => s.attempt)
   const isRecordingOrReplaying = useTakeStore((s) => s.isRecording || s.replay !== null)
   useEffect(() => {
     if (isPractising || isRecordingOrReplaying) pianoRef.current?.scrollIntoView({ block: 'nearest' })
-  }, [isPractising, isRecordingOrReplaying])
+  }, [isPractising, sequence, attempt, isRecordingOrReplaying])
 
   const notes: number[] = []
   for (let midi = view.low; midi <= view.high; midi++) notes.push(midi)
@@ -69,7 +72,7 @@ export function Piano() {
   }
 
   return (
-    <div ref={pianoRef} className="bg-gray-800 p-2 sm:p-4 rounded-lg shadow-xl select-none">
+    <div ref={pianoRef} data-testid="piano" className="bg-gray-800 p-2 sm:p-4 rounded-lg shadow-xl select-none">
       <div className="flex items-center justify-between gap-2 mb-2">
         <div className="flex items-center gap-1 text-sm text-gray-300">
           <Button

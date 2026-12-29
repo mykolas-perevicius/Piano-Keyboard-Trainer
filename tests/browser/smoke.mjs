@@ -79,6 +79,10 @@ async function steps(page, step, device, options) {
   const target = (midi) => page.locator(`[data-midi="${midi}"][data-target="true"]`).waitFor()
   const range = (text) => page.getByTestId('piano-range').getByText(text, { exact: true }).waitFor()
 
+  // For steps that follow one about something else on the page. Where the app itself
+  // is to bring the piano into view, a step goes without.
+  const showPiano = () => page.getByTestId('piano').evaluate((piano) => piano.scrollIntoView({ block: 'nearest' }))
+
   // A point near the bottom of a key, clear of the black ones
   const pointOn = async (midi) => {
     const box = await key(midi).boundingBox()
@@ -167,6 +171,10 @@ async function steps(page, step, device, options) {
     await page.locator('#song').click()
     await page.getByRole('option', { name: 'Frère Jacques' }).click()
     await page.getByRole('button', { name: 'Play along' }).click()
+    // Restart is below the piano on a phone, so the piano has to come back
+    await page.getByTestId('song-progress').waitFor()
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    await page.getByRole('button', { name: 'Restart' }).click()
     const count = 32
     for (let played = 0; played < count; played++) {
       await page.getByTestId('song-progress').getByText(`${played} / ${count}`, { exact: true }).waitFor()
@@ -251,6 +259,20 @@ async function steps(page, step, device, options) {
       await unlit(50)
     })
 
+    await step('tapping Space does not lift the sustain button', async () => {
+      const pedal = await page.getByRole('button', { name: 'Hold to sustain' }).boundingBox()
+      await page.mouse.move(pedal.x + 20, pedal.y + 15)
+      await page.mouse.down()
+      await page.keyboard.press('KeyC')
+      await page.keyboard.press('Space')
+      await page.waitForTimeout(100)
+      await lit(50)
+      await page.getByRole('button', { name: 'Hold to sustain', pressed: true }).waitFor()
+      await page.mouse.up()
+      await unlit(50)
+      await page.getByRole('button', { name: 'Hold to sustain', pressed: false }).waitFor()
+    })
+
     await step('the mouse holds a note, and a right click plays none', async () => {
       const { x, y } = await pointOn(64)
       await page.mouse.move(x, y)
@@ -278,9 +300,6 @@ async function steps(page, step, device, options) {
     return
   }
 
-  // The steps before may have scrolled down to a button below the piano
-  const showPiano = () => page.evaluate(() => window.scrollTo(0, 0))
-
   await step('several fingers play a chord', async () => {
     await showPiano()
     const points = await Promise.all([60, 64, 67].map(pointOn))
@@ -291,6 +310,7 @@ async function steps(page, step, device, options) {
   })
 
   await step('a finger slides from key to key', async () => {
+    await showPiano()
     await touch('touchStart', [await pointOn(60)])
     await touch('touchMove', [await pointOn(62)])
     await lit(62)
@@ -300,6 +320,7 @@ async function steps(page, step, device, options) {
   })
 
   await step('the sustain button holds notes', async () => {
+    await showPiano()
     const pedal = await page.getByRole('button', { name: 'Hold to sustain' }).boundingBox()
     const pedalPoint = { x: pedal.x + 20, y: pedal.y + 15 }
     await touch('touchStart', [pedalPoint])
@@ -308,8 +329,11 @@ async function steps(page, step, device, options) {
     await touch('touchEnd', [pedalPoint])
     await page.waitForTimeout(100)
     await lit(60)
+    const pressed = page.getByRole('button', { name: 'Hold to sustain', pressed: true })
+    await pressed.waitFor()
     await touch('touchEnd')
     await unlit(60)
+    await pressed.waitFor({ state: 'detached' })
   })
 
   const swipeUp = async ({ x, y }) => {
