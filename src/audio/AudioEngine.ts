@@ -27,6 +27,7 @@ class AudioEngine {
   private context: AudioContext | null = null
   private masterGain: GainNode | null = null
   private voices: Map<number, Voice> = new Map()
+  private volume: number = 0.5
   private waveform: OscillatorType = 'triangle'
   private envelope: EnvelopeParams = DEFAULT_ENVELOPE
 
@@ -38,7 +39,7 @@ class AudioEngine {
 
     this.context = new AudioContext()
     this.masterGain = this.context.createGain()
-    this.masterGain.gain.value = 0.5
+    this.masterGain.gain.value = this.volume
     this.masterGain.connect(this.context.destination)
 
     // Resume context if suspended (browser policy)
@@ -58,13 +59,23 @@ class AudioEngine {
    * Set master volume (0-1)
    */
   setVolume(volume: number): void {
-    if (!this.masterGain) return
-    // Apply some compression for chords - reduce volume slightly as more notes play
+    this.volume = Math.max(0, Math.min(1, volume))
+    this.updateMasterGain()
+  }
+
+  /**
+   * Apply the volume, with some compression for chords: slightly quieter as
+   * more notes play. Called whenever the volume or the number of voices changes.
+   */
+  private updateMasterGain(): void {
+    if (!this.context || !this.masterGain) return
     const noteCount = this.voices.size
     const chordScale = noteCount > 1 ? Math.pow(0.85, noteCount - 1) : 1
-    this.masterGain.gain.setValueAtTime(
-      Math.max(0, Math.min(1, volume)) * chordScale,
-      this.context!.currentTime
+    // Glide over a few ms, since a jump would click in the notes already sounding
+    this.masterGain.gain.setTargetAtTime(
+      this.volume * chordScale,
+      this.context.currentTime,
+      0.01
     )
   }
 
@@ -127,6 +138,7 @@ class AudioEngine {
       midi,
       startTime: now,
     })
+    this.updateMasterGain()
   }
 
   /**
@@ -146,6 +158,7 @@ class AudioEngine {
     // Stop and cleanup after release
     voice.oscillator.stop(now + this.envelope.release + 0.01)
     this.voices.delete(midi)
+    this.updateMasterGain()
   }
 
   /**
@@ -161,6 +174,7 @@ class AudioEngine {
       voice.oscillator.stop(now + 0.01)
       this.voices.delete(midi)
     }
+    this.updateMasterGain()
   }
 
   /**
