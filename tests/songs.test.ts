@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { midiToNoteName } from '../src/audio/midi'
 import { keyMapper } from '../src/input/KeyMapper'
 import { getNoteRange, getPianoView } from '../src/lib/pianoLayout'
-import { getSong, parseMelody, SONGS } from '../src/songs/songs'
+import { getBar, getBarCount, getSong, parseMelody, SONGS } from '../src/songs/songs'
 
 test('a melody is read with lengths, sharps, rests and bar lines', () => {
   assert.deepEqual(parseMelody(' C4 D#4:.5 | -:1.5 G3:2 '), [
@@ -17,6 +17,19 @@ test('a typo in a melody is an error, not a missing note', () => {
   for (const text of ['H4', 'C', 'C4:', 'C4:0', 'c4', '-4']) {
     assert.throws(() => parseMelody(text), /Not a note/, text)
   }
+})
+
+test('a bar line in the wrong place is an error', () => {
+  assert.equal(parseMelody('G4 | C4 D4 E4:2 | F4:2', 4, 1).length, 5)
+  assert.throws(() => parseMelody('C4 D4 E4 | F4', 4), /Not a full bar/)
+  assert.throws(() => parseMelody('G4 | C4 D4 E4 F4 |', 4), /Not a full bar/)
+})
+
+test('bars are counted from the first full one', () => {
+  assert.deepEqual(SONGS.map(getBarCount), [16, 12, 8, 8])
+  assert.equal(getBar(getSong('ode-to-joy'), 3.5), 1)
+  assert.equal(getBar(getSong('ode-to-joy'), 4), 2)
+  assert.deepEqual([0, 0.5, 1, 3.5, 4].map((beat) => getBar(getSong('fur-elise'), beat)), [1, 1, 1, 1, 2])
 })
 
 test('every song fills whole bars', () => {

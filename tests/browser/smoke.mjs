@@ -330,8 +330,11 @@ async function steps(page, step, device, options) {
     const points = await Promise.all([60, 64, 67].map(pointOn))
     await touch('touchStart', points)
     for (const midi of [60, 64, 67]) await lit(midi)
+    await touch('touchMove', points.slice(0, 2)) // One finger less
+    await unlit(67)
+    await lit(64)
     await touch('touchEnd')
-    for (const midi of [60, 64, 67]) await unlit(midi)
+    for (const midi of [60, 64]) await unlit(midi)
   })
 
   await step('a touch that the phone takes over lets go of its note', async () => {
