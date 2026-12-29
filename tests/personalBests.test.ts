@@ -46,7 +46,7 @@ test('streak and accuracy improve separately', () => {
 test('each scale and root has its own', () => {
   let bests = recordPersonalBest({}, major, stats(8, 0, 8))
   bests = recordPersonalBest(bests, personalBestKey('major', 62), stats(8, 8, 2))
-  bests = recordPersonalBest(bests, personalBestKey('blues', 60), stats(7, 7, 3))
+  recordPersonalBest(bests, personalBestKey('blues', 60), stats(7, 7, 3))
   assert.deepEqual(loadPersonalBests(), {
     'major-60': { bestStreak: 8, accuracy: 100 },
     'major-62': { bestStreak: 2, accuracy: 50 },
