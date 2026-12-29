@@ -23,6 +23,8 @@ const DEFAULT_ENVELOPE: EnvelopeParams = {
  */
 export class Voice {
   readonly startTime: number
+  /** Called when there is nothing more to hear, released or not */
+  onEnd: () => void = () => {}
   private source: AudioScheduledSourceNode
   private output: GainNode
   private releaseSeconds: number
@@ -41,6 +43,7 @@ export class Voice {
     // Safari holds on to nodes that stay connected
     source.onended = () => {
       for (const node of [source, ...nodes, output]) node.disconnect()
+      this.onEnd()
     }
   }
 
@@ -85,4 +88,37 @@ export function startWaveVoice(
   oscillator.connect(envelope).connect(output).connect(destination)
   oscillator.start(now)
   return new Voice(oscillator, [envelope], output, release, now)
+}
+
+/** A key of the piano, calculated before, which dies away by itself */
+export function startPianoVoice(
+  context: BaseAudioContext,
+  destination: AudioNode,
+  buffer: AudioBuffer,
+  midi: number,
+  velocity: number
+): Voice {
+  const now = context.currentTime
+
+  const source = context.createBufferSource()
+  source.buffer = buffer
+
+  // A harder strike is brighter as well as louder
+  const filter = context.createBiquadFilter()
+  filter.type = 'lowpass'
+  filter.Q.value = -3 // dB: no bump
+  filter.frequency.value = Math.min(
+    context.sampleRate / 2,
+    500 + 2.2 * midiToFrequency(midi) + 9000 * velocity * velocity
+  )
+
+  const level = context.createGain()
+  level.gain.value = Math.pow(velocity, 1.6)
+
+  const output = context.createGain()
+  source.connect(filter).connect(level).connect(output).connect(destination)
+  source.start(now)
+  // The dampers take a little longer on the long strings
+  const release = 0.12 + 0.0025 * Math.max(0, 108 - midi)
+  return new Voice(source, [filter, level], output, release, now)
 }

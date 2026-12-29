@@ -1,12 +1,13 @@
 const STORAGE_KEY = 'piano-trainer-settings-v1'
 
+import type { Sound } from '@/audio/AudioEngine'
 import type { NumberRowMode } from '@/input/keymaps'
 import { LESSON_MODE_OPTIONS, type LessonMode } from '@/lessons/LessonEngine'
 
 export interface StoredSettings {
   anchorMidi: number
   volume: number
-  waveform: 'sine' | 'triangle'
+  waveform: Sound
   showNoteLabels: boolean
   showKeyLabels: boolean
   advanceOnWrong: boolean
@@ -17,7 +18,7 @@ export interface StoredSettings {
 const defaultSettings: StoredSettings = {
   anchorMidi: 48, // C3 - base note for chromatic keyboard layout
   volume: 0.7,
-  waveform: 'triangle',
+  waveform: 'piano',
   showNoteLabels: true,
   showKeyLabels: true,
   advanceOnWrong: false,
@@ -28,7 +29,7 @@ const defaultSettings: StoredSettings = {
 const isValid: { [K in keyof StoredSettings]: (value: unknown) => boolean } = {
   anchorMidi: (v) => Number.isInteger(v),
   volume: (v) => typeof v === 'number' && v >= 0 && v <= 1,
-  waveform: (v) => v === 'sine' || v === 'triangle',
+  waveform: (v) => v === 'piano' || v === 'sine' || v === 'triangle',
   showNoteLabels: (v) => typeof v === 'boolean',
   showKeyLabels: (v) => typeof v === 'boolean',
   advanceOnWrong: (v) => typeof v === 'boolean',

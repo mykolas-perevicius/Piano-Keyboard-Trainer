@@ -1,5 +1,5 @@
 import { useAppStore } from '@/store/appStore'
-import { audioEngine } from '@/audio/AudioEngine'
+import { audioEngine, type Sound } from '@/audio/AudioEngine'
 import { keyMapper } from '@/input/KeyMapper'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
@@ -46,10 +46,10 @@ export function ControlsBar({ onPanic }: ControlsBarProps) {
     audioEngine.setVolume(volume)
   }
 
-  const handleWaveformChange = (value: string) => {
-    const waveform = value as 'sine' | 'triangle'
+  const handleSoundChange = (value: string) => {
+    const waveform = value as Sound
     updateSettings({ waveform })
-    audioEngine.setWaveform(waveform)
+    audioEngine.setSound(waveform)
   }
 
   const handleBaseNoteChange = (value: string) => {
@@ -88,16 +88,17 @@ export function ControlsBar({ onPanic }: ControlsBarProps) {
         </span>
       </div>
 
-      {/* Waveform Select */}
+      {/* Sound Select */}
       <div className="flex items-center gap-2">
         <Label htmlFor="waveform" className="text-sm text-gray-600">
           Sound
         </Label>
-        <Select value={settings.waveform} onValueChange={handleWaveformChange}>
+        <Select value={settings.waveform} onValueChange={handleSoundChange}>
           <SelectTrigger id="waveform" className="w-28">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
+            <SelectItem value="piano">Piano</SelectItem>
             <SelectItem value="triangle">Soft</SelectItem>
             <SelectItem value="sine">Pure</SelectItem>
           </SelectContent>

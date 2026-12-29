@@ -55,10 +55,10 @@ A browser-based piano training application that uses your computer keyboard as a
 - Share a take as a link. The notes are in the link itself, so nothing is uploaded. A take has at most 400 notes and 3 minutes.
 
 ### Audio Engine
-- Web Audio API synthesis with ADSR envelope shaping
-- Two waveforms: Soft (triangle) and Pure (sine)
-- 16-voice polyphony with intelligent voice stealing
-- Adjustable volume with chord compression
+- A piano made with Web Audio alone, without any recordings: up to 36 dying overtones a key, slightly out of step as on real strings, a soft hammer, and a tone that gets brighter the harder you play
+- Two plain waves as well: Soft (triangle) and Pure (sine)
+- 32 piano voices, or 16 of the waves, with intelligent voice stealing
+- Adjustable volume, and a gentle limiter so that chords do not distort
 - Panic button to stop all notes
 
 ### Settings Persistence
@@ -95,7 +95,7 @@ npm test       # needs Node.js 22.18+
 
 The tests use Node's built-in test runner on the TypeScript sources. Those that need the stores are skipped without `npm install`.
 
-CI also plays the built site in a browser, as a desktop and as a phone. To do the same:
+CI also plays the built site in a browser, as a desktop and as a phone, and measures the sound for clipping, level and clicks. To do the same:
 
 ```bash
 npm run build
@@ -149,6 +149,9 @@ The spillover keys (`[`, `]`, `\`, `'`) play the same notes as nearby keys in th
 src/
 ├── audio/           # Audio engine and MIDI utilities
 │   ├── AudioEngine.ts
+│   ├── Voice.ts     # One sounding note
+│   ├── pianoSound.ts
+│   ├── dynamics.ts  # Limiter and soft clip
 │   └── midi.ts
 ├── components/      # React components
 │   ├── ui/          # Reusable UI components (Button, Select, etc.)
@@ -181,7 +184,7 @@ src/
 ├── lib/             # Piano layout and saved data
 ├── store/           # Zustand stores
 └── App.tsx
-tests/               # Unit tests (npm test), and browser/smoke.mjs
+tests/               # Unit tests (npm test), and browser/smoke.mjs with sound.mjs
 ```
 
 ## How It Works
@@ -190,7 +193,9 @@ tests/               # Unit tests (npm test), and browser/smoke.mjs
 The app uses `event.code` (physical key position) rather than `event.key` (character produced), ensuring consistent behavior across different keyboard layouts (QWERTY, AZERTY, Dvorak, etc.).
 
 ### Audio Synthesis
-Notes are generated using the Web Audio API's OscillatorNode with configurable waveform. Each note has an ADSR envelope:
+A piano key is calculated once from the physics of a struck string (`pianoSound.ts`) and then played from memory, which keeps ten notes at once cheap on a phone. The likely keys are calculated right after the sound is turned on.
+
+Soft and Pure use the Web Audio API's OscillatorNode, with an ADSR envelope for each note:
 - **Attack**: 10ms ramp up
 - **Decay**: 80ms to sustain level
 - **Sustain**: 70% of peak

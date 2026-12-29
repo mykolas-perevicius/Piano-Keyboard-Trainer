@@ -13,6 +13,14 @@ class FakeNode {
   type = ''
   gain = new FakeParam()
   frequency = new FakeParam()
+  Q = new FakeParam()
+  threshold = new FakeParam()
+  knee = new FakeParam()
+  ratio = new FakeParam()
+  attack = new FakeParam()
+  release = new FakeParam()
+  curve: Float32Array | null = null
+  buffer: unknown = null
   isStopped = false
   isConnected = false
   onended = () => {}
@@ -23,6 +31,8 @@ class FakeNode {
 }
 const gains: FakeNode[] = []
 const oscillators: FakeNode[] = []
+const strings: FakeNode[] = []
+const filters: FakeNode[] = []
 class FakeAudioContext {
   state = 'running'
   destination = {}
@@ -32,6 +42,14 @@ class FakeAudioContext {
   get currentTime() { return this.isStuck ? this.time : (this.time += 0.001) }
   createGain() { return add(gains) }
   createOscillator() { return add(oscillators) }
+  createBufferSource() { return add(strings) }
+  createBiquadFilter() { return add(filters) }
+  createDynamicsCompressor() { return new FakeNode() }
+  createWaveShaper() { return new FakeNode() }
+  sampleRate = 8000 // Little to calculate
+  createBuffer(_channels: number, length: number, rate: number) {
+    return { duration: length / rate, getChannelData: () => new Float32Array(length) }
+  }
   async resume() { this.calls.push('resume'); this.state = 'running'; this.isStuck = false }
   async suspend() { this.calls.push('suspend'); this.state = 'suspended' }
 }
@@ -44,11 +62,12 @@ Object.assign(globalThis, { AudioContext: FakeAudioContext })
 
 const context = new FakeAudioContext()
 audioEngine.initialize(context as unknown as AudioContext)
-const master = gains[0].gain
+const [master, , chords] = gains.map(({ gain }) => gain)
 
 beforeEach(() => {
   audioEngine.panic()
   audioEngine.setVolume(0.7)
+  audioEngine.setSound('triangle')
 })
 
 test('at most 16 voices, the oldest gives way', () => {
@@ -68,10 +87,11 @@ test('panic stops everything', () => {
 
 test('chords are turned down as notes are added and back up as they stop', () => {
   audioEngine.noteOn(60)
-  assert.equal(master.value, 0.7)
+  assert.equal(chords.value, 1)
   audioEngine.noteOn(64)
-  assert.ok(Math.abs(master.value - 0.7 * 0.85) < 1e-9)
+  assert.equal(chords.value, 0.85)
   audioEngine.noteOff(64)
+  assert.equal(chords.value, 1)
   assert.equal(master.value, 0.7)
 })
 
@@ -79,7 +99,7 @@ test('moving the volume during a chord does not leave later notes quieter', () =
   for (const midi of [60, 64, 67]) audioEngine.noteOn(midi)
   audioEngine.setVolume(0.5)
   for (const midi of [60, 64, 67]) audioEngine.noteOff(midi)
-  assert.equal(master.value, 0.5)
+  assert.equal(master.value * chords.value, 0.5)
 })
 
 test('a note that has ended leaves nothing connected', () => {
@@ -119,4 +139,34 @@ test('without a sound context nothing breaks', async () => {
   engine.wake()
   await engine.recover()
   assert.deepEqual(engine.getActiveNotes(), [])
+})
+
+test('a harder strike on the piano is louder and brighter', () => {
+  audioEngine.setSound('piano')
+  gains.length = filters.length = 0
+  audioEngine.noteOn(60, 0.3)
+  audioEngine.noteOn(62, 1)
+  const [soft, , hard] = gains.map(({ gain }) => gain.value) // Each followed by its output
+  assert.ok(hard > 3 * soft)
+  assert.ok(filters[1].frequency.value > 2 * filters[0].frequency.value)
+})
+
+test('a piano note that has died away under the pedal no longer counts', () => {
+  audioEngine.setSound('piano')
+  strings.length = 0
+  audioEngine.noteOn(60)
+  audioEngine.noteOn(64)
+  strings[0].onended()
+  assert.deepEqual(audioEngine.getActiveNotes(), [64])
+
+  // Not mixed up with the same key struck again in the meantime
+  audioEngine.noteOn(64)
+  strings[1].onended()
+  assert.deepEqual(audioEngine.getActiveNotes(), [64])
+})
+
+test('the piano has more voices than the waves', () => {
+  audioEngine.setSound('piano')
+  for (let midi = 48; midi < 90; midi++) audioEngine.noteOn(midi)
+  assert.equal(audioEngine.getActiveNotes().length, 32)
 })

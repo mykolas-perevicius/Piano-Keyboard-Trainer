@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
+import { checkSound } from './sound.mjs'
 
 const DEVICES = {
   desktop: { viewport: { width: 1280, height: 900 } },
@@ -43,6 +44,15 @@ for (const [device, options] of Object.entries(DEVICES)) {
   await steps(page, step, device, options, shoot)
   await context.close()
 }
+
+await checkSound(browser, async (name, run) => {
+  try {
+    await run()
+    console.log(`sound: ${name}: ok`)
+  } catch (error) {
+    problems.push(`sound: ${name}: ${error.message.split('\n').slice(0, 4).join(' ')}`)
+  }
+})
 
 await browser.close()
 await server.close()

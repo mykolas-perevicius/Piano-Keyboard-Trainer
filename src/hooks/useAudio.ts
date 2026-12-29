@@ -13,7 +13,7 @@ export function useAudio() {
   const initialize = useCallback(() => {
     audioEngine.initialize()
     audioEngine.setVolume(settings.volume)
-    audioEngine.setWaveform(settings.waveform)
+    audioEngine.setSound(settings.waveform)
     setAudioEnabled(true)
     setMode('free-play')
   }, [settings.volume, settings.waveform, setAudioEnabled, setMode])

@@ -1,13 +1,28 @@
-import { startWaveVoice, type Voice } from './Voice'
+import { createLimiter, createSoftClip } from './dynamics'
+import { PianoNotes } from './pianoSound'
+import { startPianoVoice, startWaveVoice, type Voice } from './Voice'
+
+/** The piano, or a plain wave */
+export type Sound = 'piano' | 'triangle' | 'sine'
 
 const MAX_POLYPHONY = 16
+// Its voices are cheap, and with the pedal down a voice cut short is noticed
+const MAX_PIANO_POLYPHONY = 32
+
+/*
+ * voices ─┬─ piano: limiter ──────────────┬─ volume ─ soft clip ─ speaker
+ *         └─ waves: quieter in chords ────┘
+ */
 
 export class AudioEngine {
   private context: BaseAudioContext | null = null
   private masterGain: GainNode | null = null
+  private limiter: DynamicsCompressorNode | null = null
+  private waveGain: GainNode | null = null
+  private pianoNotes: PianoNotes | null = null
   private voices: Map<number, Voice> = new Map()
   private volume: number = 0.5
-  private waveform: OscillatorType = 'triangle'
+  private sound: Sound = 'piano'
 
   /**
    * Set up the sound - must be called after a user gesture. Tests give an
@@ -23,7 +38,15 @@ export class AudioEngine {
     this.context = context ?? new AudioContext()
     this.masterGain = this.context.createGain()
     this.masterGain.gain.value = this.volume
-    this.masterGain.connect(this.context.destination)
+    const softClip = createSoftClip(this.context)
+    this.masterGain.connect(softClip.input)
+    softClip.output.connect(this.context.destination)
+
+    this.waveGain = this.context.createGain()
+    this.waveGain.connect(this.masterGain)
+    this.limiter = createLimiter(this.context)
+    this.limiter.connect(this.masterGain)
+    this.pianoNotes = new PianoNotes(this.context)
 
     // Not waited for: during a phone call it can take until the call ends
     this.wake()
@@ -59,50 +82,60 @@ export class AudioEngine {
    */
   setVolume(volume: number): void {
     this.volume = Math.max(0, Math.min(1, volume))
-    this.updateMasterGain()
+    // Glide over a few ms, since a jump would click in the notes already sounding
+    if (this.context) this.masterGain?.gain.setTargetAtTime(this.volume, this.context.currentTime, 0.01)
   }
 
   /**
-   * Apply the volume, with some compression for chords: slightly quieter as
-   * more notes play. Called whenever the volume or the number of voices changes.
+   * Turn the plain waves down a little as more notes play. The piano has the
+   * limiter for that.
    */
-  private updateMasterGain(): void {
-    if (!this.context || !this.masterGain) return
+  private updateWaveGain(): void {
     const noteCount = this.voices.size
     const chordScale = noteCount > 1 ? Math.pow(0.85, noteCount - 1) : 1
-    // Glide over a few ms, since a jump would click in the notes already sounding
-    this.masterGain.gain.setTargetAtTime(
-      this.volume * chordScale,
-      this.context.currentTime,
-      0.01
-    )
+    if (this.context) this.waveGain?.gain.setTargetAtTime(chordScale, this.context.currentTime, 0.01)
   }
 
   /**
-   * Set oscillator waveform
+   * Set the sound of the notes from now on
    */
-  setWaveform(waveform: 'sine' | 'triangle' | 'square' | 'sawtooth'): void {
-    this.waveform = waveform
+  setSound(sound: Sound): void {
+    this.sound = sound
+    if (sound === 'piano') void this.pianoNotes?.warmUp(43, 84)
   }
 
   /**
    * Start a note
    */
   noteOn(midi: number, velocity: number = 0.8): void {
-    if (!this.context || !this.masterGain) return
+    if (!this.context) return
     this.wake()
 
     // If note already playing, stop it first
     this.noteOff(midi)
 
     // Voice stealing if at max polyphony
-    if (this.voices.size >= MAX_POLYPHONY) {
+    if (this.voices.size >= (this.sound === 'piano' ? MAX_PIANO_POLYPHONY : MAX_POLYPHONY)) {
       const oldestMidi = this.findOldestVoice()
       if (oldestMidi !== null) this.noteOff(oldestMidi)
     }
 
-    this.voices.set(midi, startWaveVoice(this.context, this.masterGain, this.waveform, midi, velocity))
-    this.updateMasterGain()
+    const voice = this.startVoice(midi, velocity)
+    if (!voice) return
+    voice.onEnd = () => {
+      if (this.voices.get(midi) !== voice) return
+      this.voices.delete(midi)
+      this.updateWaveGain()
+    }
+    this.voices.set(midi, voice)
+    this.updateWaveGain()
+  }
+
+  private startVoice(midi: number, velocity: number): Voice | null {
+    const { context, limiter, waveGain, pianoNotes, sound } = this
+    if (!context || !limiter || !waveGain || !pianoNotes) return null
+    if (sound !== 'piano') return startWaveVoice(context, waveGain, sound, midi, velocity)
+    return startPianoVoice(context, limiter, pianoNotes.get(midi), midi, velocity)
   }
 
   /**
@@ -114,7 +147,7 @@ export class AudioEngine {
 
     voice.release(this.context.currentTime)
     this.voices.delete(midi)
-    this.updateMasterGain()
+    this.updateWaveGain()
   }
 
   /**
@@ -125,7 +158,7 @@ export class AudioEngine {
 
     for (const voice of this.voices.values()) voice.silence(this.context.currentTime)
     this.voices.clear()
-    this.updateMasterGain()
+    this.updateWaveGain()
   }
 
   /**

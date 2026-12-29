@@ -19,7 +19,7 @@ beforeEach(() => {
 const defaults: StoredSettings = {
   anchorMidi: 48,
   volume: 0.7,
-  waveform: 'triangle',
+  waveform: 'piano',
   showNoteLabels: true,
   showKeyLabels: true,
   advanceOnWrong: false,
